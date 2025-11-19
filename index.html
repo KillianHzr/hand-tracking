@@ -19,6 +19,12 @@
             background: radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
         }
 
+        @media (hover: hover) and (pointer: fine) {
+            body {
+                cursor: none;
+            }
+        }
+
         #container {
             position: relative;
             width: 100vw;
@@ -30,15 +36,27 @@
 
         #videoElement {
             position: absolute;
-            top: 20px;
+            bottom: 20px;
             right: 20px;
-            width: 320px;
+            width: min(320px, calc(100vw - 40px));
+            max-width: 320px;
             border: 2px solid #00d4ff;
             border-radius: 3px;
             z-index: 10;
             box-shadow: 0 0 20px rgba(0, 212, 255, 0.6),
                         inset 0 0 20px rgba(0, 212, 255, 0.1);
             transform: scaleX(-1);
+        }
+
+        @media (max-width: 768px) {
+            #videoElement {
+                width: min(200px, calc(100vw - 40px));
+                max-width: 200px;
+                left: 50%;
+                right: auto;
+                transform: translateX(-50%) scaleX(-1);
+                bottom: 10px;
+            }
         }
 
         #canvas {
@@ -52,19 +70,30 @@
 
         #info {
             position: absolute;
-            top: 20px;
+            top: 15px;
             left: 20px;
             color: #00d4ff;
-            font-size: 11px;
-            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(0, 100, 150, 0.1) 100%);
-            padding: 15px;
-            border: 1px solid #00d4ff;
-            border-radius: 3px;
-            z-index: 10;
-            box-shadow: 0 0 15px rgba(0, 212, 255, 0.3),
-                        inset 0 0 15px rgba(0, 212, 255, 0.05);
+            font-size: 10px;
+            background: transparent;
+            padding: 0;
+            border: none;
+            z-index: 100;
             text-transform: uppercase;
             letter-spacing: 1px;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.8);
+        }
+
+        #info div {
+            margin-bottom: 3px;
+        }
+
+        @media (max-width: 768px) {
+            #info {
+                font-size: 8px;
+                left: 10px;
+                top: 10px;
+            }
         }
 
         #loading {

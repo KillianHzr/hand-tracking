@@ -27,9 +27,25 @@ let dragState = {
     right: { dragging: false, tabIndex: -1, offsetX: 0, offsetY: 0 }
 };
 
+let mouseState = {
+    x: 0,
+    y: 0,
+    isDown: false,
+    hovering: false,
+    startTime: 0,
+    progress: 0,
+    buttonIndex: -1,
+    dragging: false,
+    tabIndex: -1,
+    offsetX: 0,
+    offsetY: 0
+};
+
+let isTouchDevice = false;
+
 const CIRCLE_RADIUS = 50;
 const INDEX_CIRCLE_RADIUS = 25;
-const HOVER_DURATION = 3000;
+const HOVER_DURATION = 2000;
 
 let tabs = [
     { id: 'neural', title: 'NEURAL NET', icon: '◉', open: true, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
@@ -49,13 +65,14 @@ function resizeCanvas() {
 }
 
 function calculateTaskbarButtons() {
-    const taskbarHeight = 80;
-    const buttonWidth = 150;
-    const buttonHeight = 60;
-    const spacing = 20;
+    const taskbarHeight = 100;
+    const isMobile = canvas.width < 768;
+    const buttonWidth = isMobile ? Math.min(100, (canvas.width - 40) / tabs.length - 10) : 150;
+    const buttonHeight = isMobile ? 50 : 60;
+    const spacing = isMobile ? 10 : 20;
     const totalWidth = tabs.length * buttonWidth + (tabs.length - 1) * spacing;
     const startX = (canvas.width - totalWidth) / 2;
-    const buttonY = 10;
+    const buttonY = 25;
 
     taskbarButtons = tabs.map((tab, index) => ({
         ...tab,
@@ -203,6 +220,186 @@ function onResults(results) {
         hoverState.right.progress = 0;
 
         updateMiddleFingerAlert();
+    }
+
+    handleMouseInteraction();
+    drawMouseCursor();
+}
+
+function handleMouseInteraction() {
+    if (isTouchDevice) {
+        if (mouseState.isDown) {
+            if (!mouseState.dragging) {
+                for (let i = 0; i < tabs.length; i++) {
+                    if (!tabs[i].open) continue;
+
+                    const isMobile = canvas.width < 768;
+                    const tabWidth = isMobile ? Math.min(400, canvas.width - 40) : 500;
+                    const tabHeight = 40;
+
+                    if (mouseState.x >= tabs[i].x && mouseState.x <= tabs[i].x + tabWidth &&
+                        mouseState.y >= tabs[i].y && mouseState.y <= tabs[i].y + tabHeight) {
+
+                        mouseState.dragging = true;
+                        mouseState.tabIndex = i;
+                        mouseState.offsetX = mouseState.x - tabs[i].x;
+                        mouseState.offsetY = mouseState.y - tabs[i].y;
+                        tabs[i].scale = 1.05;
+                        break;
+                    }
+                }
+            } else {
+                const tabIndex = mouseState.tabIndex;
+                if (tabIndex !== -1 && tabs[tabIndex].open) {
+                    tabs[tabIndex].x = mouseState.x - mouseState.offsetX;
+                    tabs[tabIndex].y = mouseState.y - mouseState.offsetY;
+                }
+            }
+        }
+        return;
+    }
+
+    let isHoveringButton = false;
+    let hoveredButtonIndex = -1;
+    let isHoveringCloseButton = false;
+    let hoveredCloseButtonIndex = -1;
+
+    if (!mouseState.isDown) {
+        for (let i = 0; i < closeButtons.length; i++) {
+            if (isPointInCloseButton(mouseState.x, mouseState.y, i)) {
+                isHoveringCloseButton = true;
+                hoveredCloseButtonIndex = i;
+                break;
+            }
+        }
+
+        if (!isHoveringCloseButton) {
+            for (let i = 0; i < taskbarButtons.length; i++) {
+                if (isPointInTaskbarButton(mouseState.x, mouseState.y, i)) {
+                    isHoveringButton = true;
+                    hoveredButtonIndex = i;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (mouseState.isDown) {
+        if (!mouseState.dragging) {
+            for (let i = 0; i < tabs.length; i++) {
+                if (!tabs[i].open) continue;
+
+                const tabWidth = 500;
+                const tabHeight = 40;
+
+                if (mouseState.x >= tabs[i].x && mouseState.x <= tabs[i].x + tabWidth &&
+                    mouseState.y >= tabs[i].y && mouseState.y <= tabs[i].y + tabHeight) {
+
+                    mouseState.dragging = true;
+                    mouseState.tabIndex = i;
+                    mouseState.offsetX = mouseState.x - tabs[i].x;
+                    mouseState.offsetY = mouseState.y - tabs[i].y;
+                    tabs[i].scale = 1.05;
+                    break;
+                }
+            }
+        } else {
+            const tabIndex = mouseState.tabIndex;
+            if (tabIndex !== -1 && tabs[tabIndex].open) {
+                tabs[tabIndex].x = mouseState.x - mouseState.offsetX;
+                tabs[tabIndex].y = mouseState.y - mouseState.offsetY;
+            }
+        }
+    }
+
+    if (isHoveringCloseButton && !mouseState.isDown) {
+        updateMouseHoverState(true, hoveredCloseButtonIndex, true);
+    } else {
+        updateMouseHoverState(isHoveringButton, hoveredButtonIndex, false);
+    }
+}
+
+function updateMouseHoverState(isHovering, buttonIndex, isCloseButton) {
+    const currentTime = Date.now();
+
+    if (isHovering && buttonIndex !== -1) {
+        if (!mouseState.hovering || mouseState.buttonIndex !== buttonIndex) {
+            mouseState.hovering = true;
+            mouseState.buttonIndex = buttonIndex;
+            mouseState.startTime = currentTime;
+            mouseState.progress = 0;
+        } else {
+            const elapsed = currentTime - mouseState.startTime;
+            mouseState.progress = Math.min(elapsed / HOVER_DURATION, 1);
+
+            if (mouseState.progress >= 1) {
+                if (isCloseButton) {
+                    handleCloseButtonClick(buttonIndex);
+                } else {
+                    handleTabClick(buttonIndex);
+                }
+                mouseState.hovering = false;
+                mouseState.progress = 0;
+                mouseState.buttonIndex = -1;
+            }
+        }
+    } else {
+        mouseState.hovering = false;
+        mouseState.progress = 0;
+        mouseState.buttonIndex = -1;
+    }
+}
+
+function drawMouseCursor() {
+    if (isTouchDevice) return;
+    if (mouseState.x === 0 && mouseState.y === 0) return;
+
+    const x = mouseState.x;
+    const y = mouseState.y;
+    const color = '#ff6600';
+    const size = mouseState.isDown ? 35 : 30;
+
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + size);
+    ctx.lineTo(x + size * 0.7, y + size * 0.7);
+    ctx.closePath();
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, size);
+    gradient.addColorStop(0, `${color}80`);
+    gradient.addColorStop(1, `${color}20`);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + size);
+    ctx.lineTo(x + size * 0.7, y + size * 0.7);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (mouseState.progress > 0 && !mouseState.dragging) {
+        const cursorCenterX = x + size * 0.23;
+        const cursorCenterY = y + size * 0.56;
+        const progressRadius = size * 0.8;
+
+        ctx.strokeStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 15;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + (2 * Math.PI * mouseState.progress);
+        ctx.beginPath();
+        ctx.arc(cursorCenterX, cursorCenterY, progressRadius, startAngle, endAngle);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
     }
 }
 
@@ -421,11 +618,12 @@ function drawInterface() {
 }
 
 function drawTabs() {
-    const padding = 40;
-    const tabWidth = 500;
-    const tabHeight = 600;
+    const isMobile = canvas.width < 768;
+    const padding = isMobile ? 20 : 40;
+    const tabWidth = isMobile ? Math.min(400, canvas.width - 2 * padding) : 500;
+    const tabHeight = isMobile ? Math.min(500, canvas.height - 150) : 600;
     let offsetX = padding;
-    let offsetY = 120;
+    let offsetY = 130;
     let count = 0;
 
     closeButtons = [];
@@ -564,24 +762,33 @@ function drawTabContent(tabId, x, y, width, height) {
 }
 
 function drawNeuralNetContent(width, height) {
+    const isMobile = width < 450;
+    const padding = isMobile ? 10 : 20;
+    const fontSize = isMobile ? 14 : 18;
+
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.font = `bold ${fontSize}px Orbitron, monospace`;
     ctx.textAlign = 'left';
     ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
     ctx.shadowBlur = 5;
-    ctx.fillText('[ NEURAL NETWORK STATUS ]', 20, 30);
+    ctx.fillText('[ NEURAL NETWORK STATUS ]', padding, 30);
     ctx.shadowBlur = 0;
 
     const time = Date.now() / 1000;
     const neuralActivity = 85 + Math.sin(time * 2) * 10;
     const processingPower = 92 + Math.cos(time * 1.5) * 5;
 
-    drawMetricCard(20, 60, 220, 90, 'NEURAL ACTIVITY', `${neuralActivity.toFixed(1)}%`, '#00d4ff');
-    drawMetricCard(260, 60, 220, 90, 'PROCESSING', `${processingPower.toFixed(1)}%`, '#00ff88');
+    const cardWidth = (width - padding * 3) / 2;
+    const cardHeight = isMobile ? 70 : 90;
+
+    drawMetricCard(padding, 60, cardWidth, cardHeight, 'NEURAL ACTIVITY', `${neuralActivity.toFixed(1)}%`, '#00d4ff');
+    drawMetricCard(padding * 2 + cardWidth, 60, cardWidth, cardHeight, 'PROCESSING', `${processingPower.toFixed(1)}%`, '#00ff88');
+
+    const startY = isMobile ? 140 : 180;
 
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 12px Orbitron, monospace';
-    ctx.fillText('[ LAYER DISTRIBUTION ]', 20, 180);
+    ctx.font = `bold ${isMobile ? 10 : 12}px Orbitron, monospace`;
+    ctx.fillText('[ LAYER DISTRIBUTION ]', padding, startY);
 
     const layers = [
         { name: 'INPUT', neurons: 784, color: '#00d4ff' },
@@ -590,41 +797,53 @@ function drawNeuralNetContent(width, height) {
         { name: 'OUTPUT', neurons: 10, color: '#0044ff' }
     ];
 
-    let yPos = 200;
+    let yPos = startY + 20;
+    const layerHeight = isMobile ? 40 : 50;
+    const layerSpacing = isMobile ? 48 : 60;
+
     layers.forEach(layer => {
         ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
-        ctx.fillRect(20, yPos, width - 40, 50);
+        ctx.fillRect(padding, yPos, width - padding * 2, layerHeight);
         ctx.strokeStyle = layer.color;
         ctx.lineWidth = 1;
-        ctx.strokeRect(20, yPos, width - 40, 50);
+        ctx.strokeRect(padding, yPos, width - padding * 2, layerHeight);
 
         ctx.fillStyle = layer.color;
-        ctx.font = 'bold 11px Orbitron, monospace';
-        ctx.fillText(layer.name, 35, yPos + 20);
+        ctx.font = `bold ${isMobile ? 9 : 11}px Orbitron, monospace`;
+        ctx.fillText(layer.name, padding + 15, yPos + (isMobile ? 15 : 20));
 
-        ctx.font = '10px Orbitron, monospace';
+        ctx.font = `${isMobile ? 8 : 10}px Orbitron, monospace`;
         ctx.fillStyle = '#00d4ff';
-        ctx.fillText(`${layer.neurons} NEURONS`, 35, yPos + 38);
+        ctx.fillText(`${layer.neurons} NEURONS`, padding + 15, yPos + (isMobile ? 30 : 38));
 
-        const barWidth = ((width - 100) * layer.neurons) / 784;
-        const gradient = ctx.createLinearGradient(200, yPos, 200 + barWidth, yPos);
+        const barStartX = isMobile ? width * 0.45 : 200;
+        const barMaxWidth = width - barStartX - padding;
+        const barWidth = (barMaxWidth * layer.neurons) / 784;
+        const gradient = ctx.createLinearGradient(barStartX, yPos, barStartX + barWidth, yPos);
         gradient.addColorStop(0, 'rgba(0, 212, 255, 0.6)');
         gradient.addColorStop(1, 'rgba(0, 212, 255, 0.1)');
         ctx.fillStyle = gradient;
-        ctx.fillRect(200, yPos + 15, barWidth, 20);
+        ctx.fillRect(barStartX, yPos + (layerHeight - 20) / 2, barWidth, 20);
 
-        yPos += 60;
+        yPos += layerSpacing;
     });
 
-    drawNeuralConnections(width, height, time);
+    if (!isMobile) {
+        drawNeuralConnections(width, height, time);
+    }
 }
 
 function drawComputeContent(width, height) {
+    const isMobile = width < 450;
+    const padding = isMobile ? 10 : 20;
+    const fontSize = isMobile ? 14 : 18;
+
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.font = `bold ${fontSize}px Orbitron, monospace`;
+    ctx.textAlign = 'left';
     ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
     ctx.shadowBlur = 5;
-    ctx.fillText('[ COMPUTE RESOURCES ]', 20, 30);
+    ctx.fillText('[ COMPUTE RESOURCES ]', padding, 30);
     ctx.shadowBlur = 0;
 
     const time = Date.now() / 1000;
@@ -633,25 +852,33 @@ function drawComputeContent(width, height) {
     const memUsage = 62 + Math.sin(time * 1.8) * 8;
     const vramUsage = 88 + Math.cos(time * 2.2) * 10;
 
-    drawMetricCard(20, 60, 220, 90, 'CPU USAGE', `${cpuUsage.toFixed(1)}%`, '#00d4ff');
-    drawMetricCard(260, 60, 220, 90, 'GPU USAGE', `${gpuUsage.toFixed(1)}%`, '#ff00ff');
+    const cardWidth = (width - padding * 3) / 2;
+    const cardHeight = isMobile ? 70 : 90;
 
-    drawMetricCard(20, 170, 220, 90, 'RAM', `${memUsage.toFixed(1)}%`, '#00ff88');
-    drawMetricCard(260, 170, 220, 90, 'VRAM', `${vramUsage.toFixed(1)}%`, '#ffaa00');
+    drawMetricCard(padding, 60, cardWidth, cardHeight, 'CPU USAGE', `${cpuUsage.toFixed(1)}%`, '#00d4ff');
+    drawMetricCard(padding * 2 + cardWidth, 60, cardWidth, cardHeight, 'GPU USAGE', `${gpuUsage.toFixed(1)}%`, '#ff00ff');
+
+    const row2Y = isMobile ? 145 : 170;
+    drawMetricCard(padding, row2Y, cardWidth, cardHeight, 'RAM', `${memUsage.toFixed(1)}%`, '#00ff88');
+    drawMetricCard(padding * 2 + cardWidth, row2Y, cardWidth, cardHeight, 'VRAM', `${vramUsage.toFixed(1)}%`, '#ffaa00');
+
+    const startY = isMobile ? 230 : 290;
+    const chartHeight = isMobile ? 150 : 200;
+    const chartBottom = isMobile ? height - 50 : 500;
 
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 12px Orbitron, monospace';
-    ctx.fillText('[ GPU CORES ACTIVITY ]', 20, 290);
+    ctx.font = `bold ${isMobile ? 10 : 12}px Orbitron, monospace`;
+    ctx.fillText('[ GPU CORES ACTIVITY ]', padding, startY);
 
-    const cores = 8;
-    const coreWidth = (width - 60) / cores;
+    const cores = isMobile ? 4 : 8;
+    const coreWidth = (width - padding * 2) / cores;
     for (let i = 0; i < cores; i++) {
         const activity = 50 + Math.sin(time * 3 + i * 0.5) * 40;
-        const coreHeight = (activity / 100) * 200;
-        const x = 20 + i * coreWidth + 5;
-        const y = 500 - coreHeight;
+        const coreHeight = (activity / 100) * chartHeight;
+        const x = padding + i * coreWidth + 5;
+        const y = chartBottom - coreHeight;
 
-        const gradient = ctx.createLinearGradient(x, y, x, 500);
+        const gradient = ctx.createLinearGradient(x, y, x, chartBottom);
         gradient.addColorStop(0, 'rgba(255, 0, 255, 0.8)');
         gradient.addColorStop(1, 'rgba(0, 212, 255, 0.2)');
         ctx.fillStyle = gradient;
@@ -662,18 +889,23 @@ function drawComputeContent(width, height) {
         ctx.strokeRect(x, y, coreWidth - 10, coreHeight);
 
         ctx.fillStyle = '#00d4ff';
-        ctx.font = '9px Orbitron, monospace';
+        ctx.font = `${isMobile ? 7 : 9}px Orbitron, monospace`;
         ctx.textAlign = 'center';
-        ctx.fillText(`C${i}`, x + (coreWidth - 10) / 2, 520);
+        ctx.fillText(`C${i}`, x + (coreWidth - 10) / 2, chartBottom + 15);
     }
 }
 
 function drawTrainingContent(width, height) {
+    const isMobile = width < 450;
+    const padding = isMobile ? 10 : 20;
+    const fontSize = isMobile ? 14 : 18;
+
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.font = `bold ${fontSize}px Orbitron, monospace`;
+    ctx.textAlign = 'left';
     ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
     ctx.shadowBlur = 5;
-    ctx.fillText('[ AI TRAINING MODULE ]', 20, 30);
+    ctx.fillText('[ AI TRAINING MODULE ]', padding, 30);
     ctx.shadowBlur = 0;
 
     const time = Date.now() / 1000;
@@ -681,12 +913,17 @@ function drawTrainingContent(width, height) {
     const epoch = Math.floor((time % 100) / 2) + 1;
     const loss = (0.12 - epoch * 0.001).toFixed(4);
 
-    drawMetricCard(20, 60, 220, 90, 'ACCURACY', `${accuracy.toFixed(2)}%`, '#00ff88');
-    drawMetricCard(260, 60, 220, 90, 'EPOCH', `${epoch}/50`, '#00d4ff');
+    const cardWidth = (width - padding * 3) / 2;
+    const cardHeight = isMobile ? 70 : 90;
+
+    drawMetricCard(padding, 60, cardWidth, cardHeight, 'ACCURACY', `${accuracy.toFixed(2)}%`, '#00ff88');
+    drawMetricCard(padding * 2 + cardWidth, 60, cardWidth, cardHeight, 'EPOCH', `${epoch}/50`, '#00d4ff');
+
+    const startY = isMobile ? 145 : 180;
 
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 12px Orbitron, monospace';
-    ctx.fillText('[ TRAINING METRICS ]', 20, 180);
+    ctx.font = `bold ${isMobile ? 10 : 12}px Orbitron, monospace`;
+    ctx.fillText('[ TRAINING METRICS ]', padding, startY);
 
     const metrics = [
         { name: 'LEARNING RATE', value: '0.0001', status: 'OPTIMAL' },
@@ -695,49 +932,63 @@ function drawTrainingContent(width, height) {
         { name: 'GRADIENT NORM', value: '0.0234', status: 'STABLE' }
     ];
 
-    let yPos = 200;
+    let yPos = startY + 20;
+    const metricHeight = isMobile ? 45 : 55;
+    const metricSpacing = isMobile ? 53 : 63;
+
     metrics.forEach(metric => {
         ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
-        ctx.fillRect(20, yPos, width - 40, 60);
+        ctx.fillRect(padding, yPos, width - padding * 2, metricHeight);
         ctx.strokeStyle = '#00d4ff';
         ctx.lineWidth = 1;
-        ctx.strokeRect(20, yPos, width - 40, 60);
+        ctx.strokeRect(padding, yPos, width - padding * 2, metricHeight);
 
         ctx.fillStyle = '#00d4ff';
-        ctx.font = 'bold 11px Orbitron, monospace';
-        ctx.fillText(metric.name, 35, yPos + 20);
+        ctx.font = `bold ${isMobile ? 9 : 11}px Orbitron, monospace`;
+        ctx.textAlign = 'left';
+        ctx.fillText(metric.name, padding + 15, yPos + (isMobile ? 14 : 18));
 
-        ctx.font = 'bold 14px Orbitron, monospace';
-        ctx.fillText(metric.value, 35, yPos + 42);
+        ctx.font = `bold ${isMobile ? 12 : 14}px Orbitron, monospace`;
+        ctx.fillText(metric.value, padding + 15, yPos + (isMobile ? 32 : 38));
 
         ctx.fillStyle = '#00ff88';
-        ctx.font = '9px Orbitron, monospace';
+        ctx.font = `${isMobile ? 8 : 9}px Orbitron, monospace`;
         ctx.textAlign = 'right';
-        ctx.fillText(`[ ${metric.status} ]`, width - 55, yPos + 35);
+        ctx.fillText(`[ ${metric.status} ]`, width - padding - 15, yPos + (isMobile ? 26 : 32));
         ctx.textAlign = 'left';
 
-        yPos += 70;
+        yPos += metricSpacing;
     });
 }
 
 function drawSystemsContent(width, height) {
+    const isMobile = width < 450;
+    const padding = isMobile ? 10 : 20;
+    const fontSize = isMobile ? 14 : 18;
+
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.font = `bold ${fontSize}px Orbitron, monospace`;
+    ctx.textAlign = 'left';
     ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
     ctx.shadowBlur = 5;
-    ctx.fillText('[ SYSTEM DIAGNOSTICS ]', 20, 30);
+    ctx.fillText('[ SYSTEM DIAGNOSTICS ]', padding, 30);
     ctx.shadowBlur = 0;
 
     const time = Date.now() / 1000;
     const temperature = 45 + Math.sin(time * 0.8) * 5;
     const power = 850 + Math.cos(time * 1.2) * 50;
 
-    drawMetricCard(20, 60, 220, 90, 'TEMP', `${temperature.toFixed(1)}°C`, '#ffaa00');
-    drawMetricCard(260, 60, 220, 90, 'POWER', `${power.toFixed(0)}W`, '#00d4ff');
+    const cardWidth = (width - padding * 3) / 2;
+    const cardHeight = isMobile ? 70 : 90;
+
+    drawMetricCard(padding, 60, cardWidth, cardHeight, 'TEMP', `${temperature.toFixed(1)}°C`, '#ffaa00');
+    drawMetricCard(padding * 2 + cardWidth, 60, cardWidth, cardHeight, 'POWER', `${power.toFixed(0)}W`, '#00d4ff');
+
+    const startY = isMobile ? 145 : 180;
 
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 12px Orbitron, monospace';
-    ctx.fillText('[ SUBSYSTEMS STATUS ]', 20, 180);
+    ctx.font = `bold ${isMobile ? 10 : 12}px Orbitron, monospace`;
+    ctx.fillText('[ SUBSYSTEMS STATUS ]', padding, startY);
 
     const systems = [
         { icon: '▦', name: 'QUANTUM CORES', status: 'ONLINE', color: '#00ff88' },
@@ -747,48 +998,61 @@ function drawSystemsContent(width, height) {
         { icon: '◉', name: 'POWER CORE', status: 'STABLE', color: '#ffaa00' }
     ];
 
-    let yPos = 200;
+    let yPos = startY + 20;
+    const systemHeight = isMobile ? 50 : 60;
+    const systemSpacing = isMobile ? 58 : 68;
+
     systems.forEach(system => {
         ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
-        ctx.fillRect(20, yPos, width - 40, 70);
+        ctx.fillRect(padding, yPos, width - padding * 2, systemHeight);
         ctx.strokeStyle = system.color;
         ctx.lineWidth = 1;
-        ctx.strokeRect(20, yPos, width - 40, 70);
+        ctx.strokeRect(padding, yPos, width - padding * 2, systemHeight);
 
         ctx.fillStyle = system.color;
-        ctx.font = 'bold 20px Orbitron, monospace';
-        ctx.fillText(system.icon, 35, yPos + 40);
+        ctx.font = `bold ${isMobile ? 14 : 18}px Orbitron, monospace`;
+        ctx.fillText(system.icon, padding + 15, yPos + (isMobile ? 30 : 35));
 
         ctx.fillStyle = '#00d4ff';
-        ctx.font = 'bold 11px Orbitron, monospace';
-        ctx.fillText(system.name, 70, yPos + 30);
+        ctx.font = `bold ${isMobile ? 9 : 11}px Orbitron, monospace`;
+        ctx.fillText(system.name, padding + (isMobile ? 40 : 45), yPos + (isMobile ? 20 : 26));
 
         ctx.fillStyle = system.color;
-        ctx.font = '10px Orbitron, monospace';
-        ctx.fillText(`[ ${system.status} ]`, 70, yPos + 48);
+        ctx.font = `${isMobile ? 8 : 10}px Orbitron, monospace`;
+        ctx.fillText(`[ ${system.status} ]`, padding + (isMobile ? 40 : 45), yPos + (isMobile ? 36 : 44));
 
-        yPos += 80;
+        yPos += systemSpacing;
     });
 }
 
 function drawProtocolsContent(width, height) {
+    const isMobile = width < 450;
+    const padding = isMobile ? 10 : 20;
+    const fontSize = isMobile ? 14 : 18;
+
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.font = `bold ${fontSize}px Orbitron, monospace`;
+    ctx.textAlign = 'left';
     ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
     ctx.shadowBlur = 5;
-    ctx.fillText('[ SECURITY PROTOCOLS ]', 20, 30);
+    ctx.fillText('[ SECURITY PROTOCOLS ]', padding, 30);
     ctx.shadowBlur = 0;
 
     const time = Date.now() / 1000;
     const threats = Math.floor(Math.sin(time * 0.3) * 2) + 3;
     const blocked = Math.floor((time % 1000) / 10);
 
-    drawMetricCard(20, 60, 220, 90, 'THREATS', `${threats}`, '#ff3333');
-    drawMetricCard(260, 60, 220, 90, 'BLOCKED', `${blocked}`, '#00ff88');
+    const cardWidth = (width - padding * 3) / 2;
+    const cardHeight = isMobile ? 70 : 90;
+
+    drawMetricCard(padding, 60, cardWidth, cardHeight, 'THREATS', `${threats}`, '#ff3333');
+    drawMetricCard(padding * 2 + cardWidth, 60, cardWidth, cardHeight, 'BLOCKED', `${blocked}`, '#00ff88');
+
+    const startY = isMobile ? 145 : 180;
 
     ctx.fillStyle = '#00d4ff';
-    ctx.font = 'bold 12px Orbitron, monospace';
-    ctx.fillText('[ ACTIVE PROTOCOLS ]', 20, 180);
+    ctx.font = `bold ${isMobile ? 10 : 12}px Orbitron, monospace`;
+    ctx.fillText('[ ACTIVE PROTOCOLS ]', padding, startY);
 
     const protocols = [
         { name: 'FIREWALL', level: 95, color: '#00ff88' },
@@ -798,38 +1062,44 @@ function drawProtocolsContent(width, height) {
         { name: 'QUANTUM SHIELD', level: 78, color: '#ffaa00' }
     ];
 
-    let yPos = 200;
+    let yPos = startY + 20;
+    const protocolHeight = isMobile ? 50 : 60;
+    const protocolSpacing = isMobile ? 58 : 68;
+
     protocols.forEach(protocol => {
         ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
-        ctx.fillRect(20, yPos, width - 40, 70);
+        ctx.fillRect(padding, yPos, width - padding * 2, protocolHeight);
         ctx.strokeStyle = protocol.color;
         ctx.lineWidth = 1;
-        ctx.strokeRect(20, yPos, width - 40, 70);
+        ctx.strokeRect(padding, yPos, width - padding * 2, protocolHeight);
 
         ctx.fillStyle = '#00d4ff';
-        ctx.font = 'bold 11px Orbitron, monospace';
-        ctx.fillText(protocol.name, 35, yPos + 25);
+        ctx.font = `bold ${isMobile ? 9 : 11}px Orbitron, monospace`;
+        ctx.fillText(protocol.name, padding + 15, yPos + (isMobile ? 18 : 22));
 
         ctx.fillStyle = protocol.color;
-        ctx.font = 'bold 16px Orbitron, monospace';
-        ctx.fillText(`${protocol.level}%`, 35, yPos + 50);
+        ctx.font = `bold ${isMobile ? 12 : 16}px Orbitron, monospace`;
+        ctx.fillText(`${protocol.level}%`, padding + 15, yPos + (isMobile ? 38 : 45));
 
-        const barWidth = ((width - 120) * protocol.level) / 100;
-        const gradient = ctx.createLinearGradient(180, yPos, 180 + barWidth, yPos);
+        const barStartX = isMobile ? width * 0.5 : 180;
+        const barMaxWidth = width - barStartX - padding;
+        const barWidth = (barMaxWidth * protocol.level) / 100;
+        const gradient = ctx.createLinearGradient(barStartX, yPos, barStartX + barWidth, yPos);
         gradient.addColorStop(0, `${protocol.color}80`);
         gradient.addColorStop(1, `${protocol.color}20`);
         ctx.fillStyle = gradient;
-        ctx.fillRect(180, yPos + 30, barWidth, 15);
+        ctx.fillRect(barStartX, yPos + (protocolHeight - 15) / 2, barWidth, 15);
 
         ctx.strokeStyle = protocol.color;
         ctx.lineWidth = 1;
-        ctx.strokeRect(180, yPos + 30, width - 220, 15);
+        ctx.strokeRect(barStartX, yPos + (protocolHeight - 15) / 2, barMaxWidth, 15);
 
-        yPos += 80;
+        yPos += protocolSpacing;
     });
 }
 
 function drawMetricCard(x, y, width, height, label, value, color) {
+    const isMobile = width < 150;
     const gradient = ctx.createLinearGradient(x, y, x + width, y + height);
     gradient.addColorStop(0, `${color}15`);
     gradient.addColorStop(1, `${color}05`);
@@ -844,14 +1114,14 @@ function drawMetricCard(x, y, width, height, label, value, color) {
     ctx.shadowBlur = 0;
 
     ctx.fillStyle = color;
-    ctx.font = '10px Orbitron, monospace';
+    ctx.font = `${isMobile ? 8 : 10}px Orbitron, monospace`;
     ctx.textAlign = 'left';
-    ctx.fillText(`[ ${label} ]`, x + 15, y + 25);
+    ctx.fillText(`[ ${label} ]`, x + (isMobile ? 8 : 15), y + (isMobile ? 18 : 25));
 
-    ctx.font = 'bold 24px Orbitron, monospace';
+    ctx.font = `bold ${isMobile ? 18 : 24}px Orbitron, monospace`;
     ctx.shadowColor = color;
     ctx.shadowBlur = 10;
-    ctx.fillText(value, x + 15, y + 58);
+    ctx.fillText(value, x + (isMobile ? 8 : 15), y + (isMobile ? 48 : 58));
     ctx.shadowBlur = 0;
 
     const pulse = Math.sin(Date.now() / 500) * 0.3 + 0.7;
@@ -890,7 +1160,7 @@ function drawNeuralConnections(width, height, time) {
 }
 
 function drawTaskbar() {
-    const taskbarHeight = 80;
+    const taskbarHeight = 100;
     const taskbarY = 0;
 
     const gradient = ctx.createLinearGradient(0, taskbarY, 0, taskbarHeight);
@@ -932,17 +1202,18 @@ function drawTaskbar() {
         ctx.strokeRect(button.x, button.y, button.width, button.height);
         ctx.shadowBlur = 0;
 
-        ctx.font = '20px Orbitron, monospace';
+        const isMobile = canvas.width < 768;
+        ctx.font = isMobile ? '16px Orbitron, monospace' : '20px Orbitron, monospace';
         ctx.fillStyle = '#00d4ff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
         ctx.shadowBlur = 5;
-        ctx.fillText(button.icon, button.x + button.width / 2, button.y + 18);
+        ctx.fillText(button.icon, button.x + button.width / 2, button.y + (isMobile ? 15 : 18));
         ctx.shadowBlur = 0;
 
-        ctx.font = 'bold 9px Orbitron, monospace';
-        ctx.fillText(button.title, button.x + button.width / 2, button.y + 45);
+        ctx.font = isMobile ? 'bold 7px Orbitron, monospace' : 'bold 9px Orbitron, monospace';
+        ctx.fillText(button.title, button.x + button.width / 2, button.y + (isMobile ? 38 : 45));
 
         if (isHovered) {
             const progress = index === hoverState.left.buttonIndex ? hoverState.left.progress : hoverState.right.progress;
@@ -1130,6 +1401,84 @@ function drawHandLandmarks(landmarks, color) {
         ctx.fill();
     }
 }
+
+canvas.addEventListener('mousemove', (e) => {
+    if (isTouchDevice) return;
+    const rect = canvas.getBoundingClientRect();
+    mouseState.x = e.clientX - rect.left;
+    mouseState.y = e.clientY - rect.top;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (isTouchDevice) return;
+    mouseState.isDown = true;
+});
+
+canvas.addEventListener('mouseup', (e) => {
+    if (isTouchDevice) return;
+    mouseState.isDown = false;
+    if (mouseState.dragging) {
+        const tabIndex = mouseState.tabIndex;
+        if (tabIndex !== -1 && tabs[tabIndex].open) {
+            tabs[tabIndex].bouncing = true;
+            tabs[tabIndex].bounceFrame = 0;
+        }
+        mouseState.dragging = false;
+        mouseState.tabIndex = -1;
+    }
+});
+
+canvas.addEventListener('touchstart', (e) => {
+    isTouchDevice = true;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    mouseState.x = touch.clientX - rect.left;
+    mouseState.y = touch.clientY - rect.top;
+    mouseState.isDown = true;
+
+    let clicked = false;
+
+    for (let i = 0; i < closeButtons.length; i++) {
+        if (isPointInCloseButton(mouseState.x, mouseState.y, i)) {
+            handleCloseButtonClick(i);
+            clicked = true;
+            break;
+        }
+    }
+
+    if (!clicked) {
+        for (let i = 0; i < taskbarButtons.length; i++) {
+            if (isPointInTaskbarButton(mouseState.x, mouseState.y, i)) {
+                handleTabClick(i);
+                clicked = true;
+                break;
+            }
+        }
+    }
+});
+
+canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const touch = e.touches[0];
+    mouseState.x = touch.clientX - rect.left;
+    mouseState.y = touch.clientY - rect.top;
+});
+
+canvas.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    mouseState.isDown = false;
+    if (mouseState.dragging) {
+        const tabIndex = mouseState.tabIndex;
+        if (tabIndex !== -1 && tabs[tabIndex].open) {
+            tabs[tabIndex].bouncing = true;
+            tabs[tabIndex].bounceFrame = 0;
+        }
+        mouseState.dragging = false;
+        mouseState.tabIndex = -1;
+    }
+});
 
 const camera = new Camera(videoElement, {
     onFrame: async () => {
