@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>J.A.R.V.I.S. Interface</title>
+    <title>H.A.N.D.S. Interface</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
 
@@ -25,6 +25,222 @@
             }
         }
 
+        /* --- INTRO LAYER STYLES --- */
+        #intro-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            transition: opacity 1s ease-in-out;
+        }
+
+        /* Loader Immersif */
+        #immersive-loader {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        #immersive-loader .text {
+            margin-top: 220px;
+            color: #00d4ff;
+            letter-spacing: 3px;
+            font-size: 14px;
+            animation: blink 1s infinite alternate;
+        }
+
+        #immersive-loader .percentage {
+            position: absolute;
+            color: #fff;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00d4ff;
+        }
+
+        /* Tutoriel Modal */
+        #tutorial-modal {
+            width: min(600px, 90%);
+            background: rgba(10, 22, 40, 0.85);
+            border: 1px solid #00d4ff;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.2), inset 0 0 50px rgba(0, 212, 255, 0.05);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            opacity: 0;
+            transform: scale(0.9);
+            transition: all 0.5s ease;
+        }
+
+        #tutorial-modal.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .tutorial-header {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .tutorial-header h2 {
+            color: #00d4ff;
+            margin: 0 15px;
+            letter-spacing: 4px;
+            font-size: 20px;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.8);
+        }
+
+        .deco-line {
+            height: 2px;
+            flex-grow: 1;
+            background: #00d4ff;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.8), 0 0 20px rgba(0, 212, 255, 0.5);
+        }
+
+        .tutorial-visual {
+            position: relative;
+            width: 300px;
+            height: 200px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            overflow: hidden;
+            background: #000;
+        }
+
+        .tutorial-visual img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.8;
+        }
+
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #00ff88;
+            box-shadow: 0 0 10px #00ff88;
+            animation: scan 3s linear infinite;
+        }
+
+        .corner {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border: 2px solid #00d4ff;
+        }
+        .tl { top: 0; left: 0; border-right: none; border-bottom: none; }
+        .tr { top: 0; right: 0; border-left: none; border-bottom: none; }
+        .bl { bottom: 0; left: 0; border-right: none; border-top: none; }
+        .br { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+        .tutorial-text {
+            text-align: center;
+            color: #fff;
+        }
+
+        .tutorial-text h3 {
+            color: #00ff88;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .tutorial-text p {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.8);
+            line-height: 1.6;
+            max-width: 400px;
+        }
+
+        .tutorial-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tutorial-controls {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            margin-top: 30px;
+            flex-direction: column-reverse;
+            gap: 30px;
+        }
+
+        .step-indicators {
+            display: flex;
+            gap: 10px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: rgba(0, 212, 255, 0.2);
+            transform: skewX(-20deg);
+        }
+        .dot.active {
+            background: #00d4ff;
+            box-shadow: 0 0 8px #00d4ff;
+        }
+
+        .cyber-btn {
+            background: transparent;
+            color: #00d4ff;
+            border: 2px solid #00d4ff;
+            padding: 10px 25px;
+            font-family: 'Orbitron', monospace;
+            font-weight: bold;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+        }
+
+        .cyber-btn:hover {
+            background: rgba(0, 212, 255, 0.1);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.6);
+            text-shadow: 0 0 5px #00d4ff;
+        }
+
+        .hidden { display: none !important; }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes blink { 0% { opacity: 0.5; } 100% { opacity: 1; } }
+        @keyframes scan { 0% { top: 0; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+
+        /* Custom Cursor */
+        #custom-cursor {
+            position: fixed;
+            pointer-events: none;
+            z-index: 99999;
+            display: none;
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            #custom-cursor {
+                display: block;
+            }
+        }
+
+        /* --- MAIN INTERFACE STYLES --- */
         #container {
             position: relative;
             width: 100vw;
@@ -44,7 +260,7 @@
             border-radius: 3px;
             z-index: 10;
             box-shadow: 0 0 20px rgba(0, 212, 255, 0.6),
-                        inset 0 0 20px rgba(0, 212, 255, 0.1);
+            inset 0 0 20px rgba(0, 212, 255, 0.1);
             transform: scaleX(-1);
         }
 
@@ -96,16 +312,6 @@
             }
         }
 
-        #loading {
-            position: absolute;
-            color: #00d4ff;
-            font-size: 20px;
-            text-align: center;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            text-shadow: 0 0 10px rgba(0, 212, 255, 0.8);
-        }
-
         #middleFingerAlert {
             position: absolute;
             top: 50%;
@@ -122,26 +328,67 @@
             display: none;
             text-align: center;
             box-shadow: 0 0 30px rgba(0, 212, 255, 0.6),
-                        inset 0 0 30px rgba(0, 212, 255, 0.1);
+            inset 0 0 30px rgba(0, 212, 255, 0.1);
             text-shadow: 0 0 15px rgba(0, 212, 255, 1);
         }
     </style>
 </head>
 <body>
-    <div id="container">
-        <div id="loading">Initializing J.A.R.V.I.S. Interface...</div>
-        <video id="videoElement" autoplay playsinline></video>
-        <canvas id="canvas"></canvas>
-        <div id="info">
-            <div>[ HANDS DETECTED: <span id="handCount">0</span> ]</div>
-            <div>[ LEFT: <span id="leftHand">OFFLINE</span> ]</div>
-            <div>[ RIGHT: <span id="rightHand">OFFLINE</span> ]</div>
-        </div>
-        <div id="middleFingerAlert"></div>
+<div id="intro-layer">
+    <div id="immersive-loader">
+        <div class="text">SYSTEM INITIALIZATION</div>
+        <div class="percentage">0%</div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-    <script src="app.js"></script>
+    <div id="tutorial-modal" class="hidden">
+        <div class="tutorial-header">
+            <span class="deco-line"></span>
+            <h2>INTERFACE PROTOCOLS</h2>
+            <span class="deco-line"></span>
+        </div>
+
+        <div class="tutorial-content">
+            <div class="tutorial-visual">
+                <img id="tuto-image" src="https://placehold.co/300x200/001420/00d4ff?text=VISUAL+DATA+MISSING" alt="Instruction Visual">
+                <div class="scan-line"></div>
+                <div class="corner tl"></div><div class="corner tr"></div>
+                <div class="corner bl"></div><div class="corner br"></div>
+            </div>
+
+            <div class="tutorial-text">
+                <h3 id="tuto-title">CALIBRATION</h3>
+                <p id="tuto-desc">Initializing setup...</p>
+            </div>
+        </div>
+
+        <div class="tutorial-controls">
+            <div class="step-indicators">
+                <span class="dot active"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+            </div>
+            <button id="btn-next" class="cyber-btn">NEXT STEP >></button>
+            <button id="btn-start" class="cyber-btn hidden">INITIALIZE SYSTEM</button>
+        </div>
+    </div>
+</div>
+
+<div id="container">
+    <video id="videoElement" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+    <div id="info">
+        <div>[ HANDS DETECTED: <span id="handCount">0</span> ]</div>
+        <div>[ LEFT: <span id="leftHand">OFFLINE</span> ]</div>
+        <div>[ RIGHT: <span id="rightHand">OFFLINE</span> ]</div>
+    </div>
+    <div id="middleFingerAlert"></div>
+</div>
+
+<canvas id="custom-cursor" width="50" height="50"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="app.js"></script>
 </body>
 </html>

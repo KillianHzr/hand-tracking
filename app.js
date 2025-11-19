@@ -1,11 +1,71 @@
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const videoElement = document.getElementById('videoElement');
-const loadingElement = document.getElementById('loading');
+// Le loadingElement original n'est plus utilisé car remplacé par intro-layer
+// const loadingElement = document.getElementById('loading');
 
 const handCountElement = document.getElementById('handCount');
 const leftHandElement = document.getElementById('leftHand');
 const rightHandElement = document.getElementById('rightHand');
+
+// Custom cursor setup
+const customCursor = document.getElementById('custom-cursor');
+const cursorCtx = customCursor.getContext('2d');
+
+function drawCustomCursor(isDown = false) {
+    cursorCtx.clearRect(0, 0, 50, 50);
+
+    const size = isDown ? 35 : 30;
+    const color = '#ff6600';
+
+    // Glow effect
+    cursorCtx.globalAlpha = 0.3;
+    cursorCtx.beginPath();
+    cursorCtx.moveTo(0, 0);
+    cursorCtx.lineTo(0, size);
+    cursorCtx.lineTo(size * 0.7, size * 0.7);
+    cursorCtx.closePath();
+    const gradient = cursorCtx.createRadialGradient(0, 0, 0, 0, 0, size);
+    gradient.addColorStop(0, `${color}80`);
+    gradient.addColorStop(1, `${color}20`);
+    cursorCtx.fillStyle = gradient;
+    cursorCtx.fill();
+    cursorCtx.globalAlpha = 1.0;
+
+    // Main cursor
+    cursorCtx.shadowColor = color;
+    cursorCtx.shadowBlur = 10;
+    cursorCtx.strokeStyle = color;
+    cursorCtx.lineWidth = 2;
+    cursorCtx.beginPath();
+    cursorCtx.moveTo(0, 0);
+    cursorCtx.lineTo(0, size);
+    cursorCtx.lineTo(size * 0.7, size * 0.7);
+    cursorCtx.closePath();
+    cursorCtx.stroke();
+    cursorCtx.shadowBlur = 0;
+}
+
+function updateCustomCursorPosition(x, y) {
+    customCursor.style.left = x + 'px';
+    customCursor.style.top = y + 'px';
+}
+
+// Initialize cursor
+drawCustomCursor();
+
+// Update cursor position on mouse move
+document.addEventListener('mousemove', (e) => {
+    updateCustomCursorPosition(e.clientX, e.clientY);
+});
+
+document.addEventListener('mousedown', () => {
+    drawCustomCursor(true);
+});
+
+document.addEventListener('mouseup', () => {
+    drawCustomCursor(false);
+});
 
 let hands = {
     left: null,
@@ -464,9 +524,9 @@ function isPointInTaskbarButton(x, y, index) {
     const button = taskbarButtons[index];
     const margin = INDEX_CIRCLE_RADIUS;
     return x >= button.x - margin &&
-           x <= button.x + button.width + margin &&
-           y >= button.y - margin &&
-           y <= button.y + button.height + margin;
+        x <= button.x + button.width + margin &&
+        y >= button.y - margin &&
+        y <= button.y + button.height + margin;
 }
 
 function isPointInCloseButton(x, y, index) {
@@ -474,9 +534,9 @@ function isPointInCloseButton(x, y, index) {
     const button = closeButtons[index];
     const margin = INDEX_CIRCLE_RADIUS;
     return x >= button.x - margin &&
-           x <= button.x + button.size + margin &&
-           y >= button.y - margin &&
-           y <= button.y + button.size + margin;
+        x <= button.x + button.size + margin &&
+        y >= button.y - margin &&
+        y <= button.y + button.size + margin;
 }
 
 function updateHoverState(handSide, isHovering, buttonIndex) {
@@ -711,7 +771,7 @@ function drawTabs() {
 
 function drawCloseButton(x, y, size, closeButtonIndex) {
     const isHovered = (closeButtonHoverState.left.buttonIndex === closeButtonIndex ||
-                       closeButtonHoverState.right.buttonIndex === closeButtonIndex);
+        closeButtonHoverState.right.buttonIndex === closeButtonIndex);
 
     if (isHovered) {
         ctx.fillStyle = 'rgba(0, 212, 255, 0.2)';
@@ -1480,20 +1540,122 @@ canvas.addEventListener('touchend', (e) => {
     }
 });
 
-const camera = new Camera(videoElement, {
-    onFrame: async () => {
-        await hands_detector.send({ image: videoElement });
+/* --- GESTION DE L'INTRO ET DU TUTORIEL --- */
+
+const introLayer = document.getElementById('intro-layer');
+const immersiveLoader = document.getElementById('immersive-loader');
+const tutorialModal = document.getElementById('tutorial-modal');
+const percentageEl = document.querySelector('#immersive-loader .percentage');
+const btnNext = document.getElementById('btn-next');
+const btnStart = document.getElementById('btn-start');
+const tutoImage = document.getElementById('tuto-image');
+const tutoTitle = document.getElementById('tuto-title');
+const tutoDesc = document.getElementById('tuto-desc');
+const dots = document.querySelectorAll('.dot');
+
+// Données du tutoriel
+const tutorialSteps = [
+    {
+        title: "Activez votre caméra",
+        desc: "et placez-vous bien en face de l'objectif, pour une détection optimale du squelette manuel.",
+        img: "" // Insérez vos URLs d'images ici
     },
-    width: 1280,
-    height: 720
+    {
+        title: "Le système suit vos mains",
+        desc: "Pointez et levez votre index simplement pour déplacer le curseur à l'écran.",
+        img: "" // Insérez vos URLs d'images ici
+    },
+    {
+        title: "Pour cliquer",
+        desc: "maintenez votre curseur au-dessus d'un élément (bouton ou croix) pendant 2 secondes. La jauge circulaire confirmera l'action.",
+        img: "" // Insérez vos URLs d'images ici
+    },
+    {
+        title: "Pour déplacer une fenêtre",
+        desc: "pincez le pouce et l'index sur la barre supérieure d'une fenêtre pour la saisir, puis déplacez votre main pour réorganiser l'interface.",
+        img: "" // Insérez vos URLs d'images ici
+    }
+];
+
+let currentStep = 0;
+
+// Simulation du chargement initial
+function startLoadingSequence() {
+    let progress = 0;
+    const interval = setInterval(() => {
+        progress += Math.floor(Math.random() * 5) + 1;
+        if (progress > 100) progress = 100;
+        percentageEl.textContent = `${progress}%`;
+
+        if (progress === 100) {
+            clearInterval(interval);
+            setTimeout(showTutorial, 500);
+        }
+    }, 50);
+}
+
+function showTutorial() {
+    immersiveLoader.classList.add('hidden');
+    tutorialModal.classList.remove('hidden');
+    // Petit délai pour permettre la transition CSS
+    setTimeout(() => {
+        tutorialModal.classList.add('visible');
+    }, 50);
+    updateTutorialContent();
+}
+
+function updateTutorialContent() {
+    const step = tutorialSteps[currentStep];
+    tutoTitle.textContent = step.title;
+    tutoDesc.textContent = step.desc;
+    // tutoImage.src = step.img; // Décommentez quand vous aurez vos images
+
+    // Mise à jour des points
+    dots.forEach((dot, index) => {
+        dot.classList.toggle('active', index === currentStep);
+    });
+
+    // Gestion des boutons
+    if (currentStep === tutorialSteps.length - 1) {
+        btnNext.classList.add('hidden');
+        btnStart.classList.remove('hidden');
+    } else {
+        btnNext.classList.remove('hidden');
+        btnStart.classList.add('hidden');
+    }
+}
+
+btnNext.addEventListener('click', () => {
+    if (currentStep < tutorialSteps.length - 1) {
+        currentStep++;
+        updateTutorialContent();
+    }
 });
 
-camera.start()
-    .then(() => {
-        loadingElement.style.display = 'none';
-        console.log('Caméra démarrée avec succès');
-    })
-    .catch((error) => {
-        loadingElement.textContent = 'Erreur : Impossible d\'accéder à la caméra';
-        console.error('Erreur caméra:', error);
-    });
+btnStart.addEventListener('click', async () => {
+    // Masquer l'intro
+    introLayer.style.opacity = '0';
+    setTimeout(() => {
+        introLayer.style.display = 'none';
+    }, 1000);
+
+    // DÉMARRAGE DE LA CAMÉRA ICI
+    try {
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands_detector.send({ image: videoElement });
+            },
+            width: 1280,
+            height: 720
+        });
+
+        await camera.start();
+        console.log('H.A.N.D.S. Vision Systems Online');
+    } catch (error) {
+        console.error('Camera Access Denied', error);
+        alert("Erreur: L'accès caméra est requis pour l'interface H.A.N.D.S.");
+    }
+});
+
+// Lancer la séquence au chargement de la page
+window.addEventListener('load', startLoadingSequence);
