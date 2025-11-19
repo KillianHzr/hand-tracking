@@ -32,11 +32,11 @@ const INDEX_CIRCLE_RADIUS = 25;
 const HOVER_DURATION = 3000;
 
 let tabs = [
-    { id: 'dashboard', title: 'Dashboard', icon: '📊', open: true, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
-    { id: 'analytics', title: 'Analytics', icon: '📈', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
-    { id: 'reports', title: 'Reports', icon: '📄', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
-    { id: 'settings', title: 'Settings', icon: '⚙️', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
-    { id: 'profile', title: 'Profile', icon: '👤', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 }
+    { id: 'neural', title: 'NEURAL NET', icon: '◉', open: true, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
+    { id: 'compute', title: 'COMPUTE', icon: '▣', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
+    { id: 'training', title: 'TRAINING', icon: '◈', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
+    { id: 'systems', title: 'SYSTEMS', icon: '▦', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
+    { id: 'protocols', title: 'PROTOCOLS', icon: '◬', open: false, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 }
 ];
 
 let taskbarButtons = [];
@@ -172,34 +172,30 @@ function onResults(results) {
                 hands.right = { x, y, indexX, indexY, thumbX, thumbY, pinchX, pinchY, isFist, isMiddleFinger, isPinching };
             }
 
-            const color = isLeft ? '#00ff00' : '#ff0000';
+            const color = isLeft ? '#00d4ff' : '#00ff88';
 
             if (isPinching) {
                 drawPinchCircle(pinchX, pinchY, color, hoverState[handSide]);
             } else {
                 const isHoveringClose = closeButtonHoverState[handSide].hovering;
-                const closeProgress = isHoveringClose ? closeButtonHoverState[handSide].progress : 0;
+                const progress = isHoveringClose ? closeButtonHoverState[handSide].progress : hoverState[handSide].progress;
 
-                if (isHoveringClose && closeProgress > 0) {
-                    drawIndexCircleWithCloseProgress(indexX, indexY, color, closeProgress);
-                } else {
-                    drawIndexCircle(indexX, indexY, color, hoverState[handSide]);
-                }
+                drawIndexCircle(indexX, indexY, color, { progress });
             }
         }
 
         leftHandElement.textContent = hands.left
-            ? `X: ${Math.round(hands.left.x)}, Y: ${Math.round(hands.left.y)}`
-            : 'Non détectée';
+            ? `ACTIVE [${Math.round(hands.left.x)}, ${Math.round(hands.left.y)}]`
+            : 'OFFLINE';
         rightHandElement.textContent = hands.right
-            ? `X: ${Math.round(hands.right.x)}, Y: ${Math.round(hands.right.y)}`
-            : 'Non détectée';
+            ? `ACTIVE [${Math.round(hands.right.x)}, ${Math.round(hands.right.y)}]`
+            : 'OFFLINE';
 
         updateMiddleFingerAlert();
     } else {
         handCountElement.textContent = '0';
-        leftHandElement.textContent = 'Non détectée';
-        rightHandElement.textContent = 'Non détectée';
+        leftHandElement.textContent = 'OFFLINE';
+        rightHandElement.textContent = 'OFFLINE';
 
         hoverState.left.hovering = false;
         hoverState.left.progress = 0;
@@ -216,7 +212,7 @@ function updateMiddleFingerAlert() {
     const alertElement = document.getElementById('middleFingerAlert');
 
     if (leftMiddle || rightMiddle) {
-        alertElement.textContent = "Bah voyons...";
+        alertElement.textContent = "[ GESTURE DETECTED ]";
         alertElement.style.display = 'block';
     } else {
         alertElement.style.display = 'none';
@@ -269,19 +265,21 @@ function drawCircle(x, y, radius, color, alpha = 1.0) {
 
 function isPointInTaskbarButton(x, y, index) {
     const button = taskbarButtons[index];
-    return x >= button.x &&
-           x <= button.x + button.width &&
-           y >= button.y &&
-           y <= button.y + button.height;
+    const margin = INDEX_CIRCLE_RADIUS;
+    return x >= button.x - margin &&
+           x <= button.x + button.width + margin &&
+           y >= button.y - margin &&
+           y <= button.y + button.height + margin;
 }
 
 function isPointInCloseButton(x, y, index) {
     if (index >= closeButtons.length) return false;
     const button = closeButtons[index];
-    return x >= button.x &&
-           x <= button.x + button.size &&
-           y >= button.y &&
-           y <= button.y + button.size;
+    const margin = INDEX_CIRCLE_RADIUS;
+    return x >= button.x - margin &&
+           x <= button.x + button.size + margin &&
+           y >= button.y - margin &&
+           y <= button.y + button.size + margin;
 }
 
 function updateHoverState(handSide, isHovering, buttonIndex) {
@@ -456,28 +454,43 @@ function drawTabs() {
         ctx.translate(x, y);
         ctx.scale(scale, scale);
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        const gradient = ctx.createLinearGradient(0, 0, tabWidth, tabHeight);
+        gradient.addColorStop(0, 'rgba(0, 212, 255, 0.05)');
+        gradient.addColorStop(1, 'rgba(0, 100, 150, 0.05)');
+        ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, tabWidth, tabHeight);
 
-        ctx.strokeStyle = '#fff';
+        ctx.shadowColor = 'rgba(0, 212, 255, 0.5)';
+        ctx.shadowBlur = 15;
+        ctx.strokeStyle = '#00d4ff';
         ctx.lineWidth = 2;
         ctx.strokeRect(0, 0, tabWidth, tabHeight);
+        ctx.shadowBlur = 0;
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        const headerGradient = ctx.createLinearGradient(0, 0, 0, 40);
+        headerGradient.addColorStop(0, 'rgba(0, 212, 255, 0.2)');
+        headerGradient.addColorStop(1, 'rgba(0, 212, 255, 0.05)');
+        ctx.fillStyle = headerGradient;
         ctx.fillRect(0, 0, tabWidth, 40);
+
+        ctx.strokeStyle = '#00d4ff';
+        ctx.lineWidth = 1;
         ctx.strokeRect(0, 0, tabWidth, 40);
 
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 18px Arial';
+        ctx.fillStyle = '#00d4ff';
+        ctx.font = 'bold 14px Orbitron, monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+        ctx.shadowBlur = 5;
         ctx.fillText(`${tab.icon} ${tab.title}`, 15, 20);
+        ctx.shadowBlur = 0;
 
         ctx.restore();
 
-        const closeButtonX = x + (tabWidth - 35) * scale;
-        const closeButtonY = y + 10 * scale;
-        const closeButtonSize = 20 * scale;
+        const closeButtonX = x + (tabWidth - 45) * scale;
+        const closeButtonY = y + 8 * scale;
+        const closeButtonSize = 30 * scale;
 
         closeButtons.push({
             x: closeButtonX,
@@ -503,22 +516,26 @@ function drawCloseButton(x, y, size, closeButtonIndex) {
                        closeButtonHoverState.right.buttonIndex === closeButtonIndex);
 
     if (isHovered) {
-        ctx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+        ctx.fillStyle = 'rgba(0, 212, 255, 0.2)';
         ctx.fillRect(x, y, size, size);
     }
 
-    ctx.strokeStyle = isHovered ? '#ff0000' : 'rgba(255, 255, 255, 0.5)';
+    ctx.shadowColor = isHovered ? 'rgba(0, 212, 255, 0.8)' : 'rgba(0, 212, 255, 0.3)';
+    ctx.shadowBlur = isHovered ? 10 : 0;
+    ctx.strokeStyle = isHovered ? '#00d4ff' : 'rgba(0, 212, 255, 0.5)';
     ctx.lineWidth = isHovered ? 2 : 1;
     ctx.strokeRect(x, y, size, size);
 
-    ctx.strokeStyle = isHovered ? '#ff0000' : '#fff';
-    ctx.lineWidth = 2;
+    const margin = size * 0.25;
+    ctx.strokeStyle = isHovered ? '#00d4ff' : 'rgba(0, 212, 255, 0.7)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(x + 5, y + 5);
-    ctx.lineTo(x + size - 5, y + size - 5);
-    ctx.moveTo(x + size - 5, y + 5);
-    ctx.lineTo(x + 5, y + size - 5);
+    ctx.moveTo(x + margin, y + margin);
+    ctx.lineTo(x + size - margin, y + size - margin);
+    ctx.moveTo(x + size - margin, y + margin);
+    ctx.lineTo(x + margin, y + size - margin);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 }
 
 function drawTabContent(tabId, x, y, width, height) {
@@ -526,377 +543,419 @@ function drawTabContent(tabId, x, y, width, height) {
     ctx.translate(x, y);
 
     switch(tabId) {
-        case 'dashboard':
-            drawDashboardContent(width, height);
+        case 'neural':
+            drawNeuralNetContent(width, height);
             break;
-        case 'analytics':
-            drawAnalyticsContent(width, height);
+        case 'compute':
+            drawComputeContent(width, height);
             break;
-        case 'reports':
-            drawReportsContent(width, height);
+        case 'training':
+            drawTrainingContent(width, height);
             break;
-        case 'settings':
-            drawSettingsContent(width, height);
+        case 'systems':
+            drawSystemsContent(width, height);
             break;
-        case 'profile':
-            drawProfileContent(width, height);
+        case 'protocols':
+            drawProtocolsContent(width, height);
             break;
     }
 
     ctx.restore();
 }
 
-function drawDashboardContent(width, height) {
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 24px Arial';
+function drawNeuralNetContent(width, height) {
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 18px Orbitron, monospace';
     ctx.textAlign = 'left';
-    ctx.fillText('Overview', 20, 30);
-    const cardWidth = (width - 60) / 2;
-    const cardHeight = 80;
+    ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+    ctx.shadowBlur = 5;
+    ctx.fillText('[ NEURAL NETWORK STATUS ]', 20, 30);
+    ctx.shadowBlur = 0;
 
-    ctx.fillStyle = 'rgba(0, 200, 100, 0.2)';
-    ctx.fillRect(20, 60, cardWidth, cardHeight);
-    ctx.strokeStyle = 'rgba(0, 200, 100, 0.5)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(20, 60, cardWidth, cardHeight);
-    ctx.fillStyle = '#00c864';
-    ctx.font = 'bold 32px Arial';
-    ctx.fillText('2,543', 35, 100);
-    ctx.font = '14px Arial';
-    ctx.fillStyle = '#aaa';
-    ctx.fillText('Total Users', 35, 125);
+    const time = Date.now() / 1000;
+    const neuralActivity = 85 + Math.sin(time * 2) * 10;
+    const processingPower = 92 + Math.cos(time * 1.5) * 5;
 
-    ctx.fillStyle = 'rgba(100, 150, 255, 0.2)';
-    ctx.fillRect(cardWidth + 40, 60, cardWidth, cardHeight);
-    ctx.strokeStyle = 'rgba(100, 150, 255, 0.5)';
-    ctx.strokeRect(cardWidth + 40, 60, cardWidth, cardHeight);
-    ctx.fillStyle = '#6496ff';
-    ctx.font = 'bold 32px Arial';
-    ctx.fillText('$45.2K', cardWidth + 55, 100);
-    ctx.font = '14px Arial';
-    ctx.fillStyle = '#aaa';
-    ctx.fillText('Revenue', cardWidth + 55, 125);
+    drawMetricCard(20, 60, 220, 90, 'NEURAL ACTIVITY', `${neuralActivity.toFixed(1)}%`, '#00d4ff');
+    drawMetricCard(260, 60, 220, 90, 'PROCESSING', `${processingPower.toFixed(1)}%`, '#00ff88');
 
-    const centerX1 = 120;
-    const centerY1 = 280;
-    const radius = 80;
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 12px Orbitron, monospace';
+    ctx.fillText('[ LAYER DISTRIBUTION ]', 20, 180);
 
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 16px Arial';
-    ctx.fillText('Distribution', 20, 180);
+    const layers = [
+        { name: 'INPUT', neurons: 784, color: '#00d4ff' },
+        { name: 'HIDDEN-1', neurons: 512, color: '#0088ff' },
+        { name: 'HIDDEN-2', neurons: 256, color: '#0066ff' },
+        { name: 'OUTPUT', neurons: 10, color: '#0044ff' }
+    ];
 
-    drawPieSlice(centerX1, centerY1, radius, 0, 0.4, '#ff6b6b');
-    drawPieSlice(centerX1, centerY1, radius, 0.4, 0.7, '#4ecdc4');
-    drawPieSlice(centerX1, centerY1, radius, 0.7, 1, '#45b7d1');
+    let yPos = 200;
+    layers.forEach(layer => {
+        ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
+        ctx.fillRect(20, yPos, width - 40, 50);
+        ctx.strokeStyle = layer.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(20, yPos, width - 40, 50);
 
-    const centerX2 = 360;
-    const centerY2 = 280;
+        ctx.fillStyle = layer.color;
+        ctx.font = 'bold 11px Orbitron, monospace';
+        ctx.fillText(layer.name, 35, yPos + 20);
 
-    drawPieSlice(centerX2, centerY2, radius, 0, 0.3, '#ffd93d');
-    drawPieSlice(centerX2, centerY2, radius, 0.3, 0.8, '#6bcf7f');
-    drawPieSlice(centerX2, centerY2, radius, 0.8, 1, '#ff6b9d');
+        ctx.font = '10px Orbitron, monospace';
+        ctx.fillStyle = '#00d4ff';
+        ctx.fillText(`${layer.neurons} NEURONS`, 35, yPos + 38);
 
-    const legendY = 420;
-    ctx.font = '12px Arial';
-    ctx.fillStyle = '#ff6b6b';
-    ctx.fillRect(20, legendY, 15, 15);
-    ctx.fillStyle = '#fff';
-    ctx.fillText('Category A (40%)', 40, legendY + 12);
-
-    ctx.fillStyle = '#4ecdc4';
-    ctx.fillRect(20, legendY + 25, 15, 15);
-    ctx.fillStyle = '#fff';
-    ctx.fillText('Category B (30%)', 40, legendY + 37);
-
-    ctx.fillStyle = '#45b7d1';
-    ctx.fillRect(20, legendY + 50, 15, 15);
-    ctx.fillStyle = '#fff';
-    ctx.fillText('Category C (30%)', 40, legendY + 62);
-}
-
-function drawPieSlice(x, y, radius, startPercent, endPercent, color) {
-    const startAngle = startPercent * 2 * Math.PI - Math.PI / 2;
-    const endAngle = endPercent * 2 * Math.PI - Math.PI / 2;
-
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.arc(x, y, radius, startAngle, endAngle);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-}
-
-function drawAnalyticsContent(width, height) {
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 24px Arial';
-    ctx.fillText('Analytics', 20, 30);
-
-    const barData = [65, 85, 45, 90, 70, 55, 80];
-    const barWidth = 40;
-    const barSpacing = 20;
-    const maxHeight = 250;
-    const startX = 40;
-    const startY = 350;
-
-    ctx.font = '12px Arial';
-    ctx.fillStyle = '#aaa';
-    ctx.fillText('Weekly Performance', 20, 80);
-
-    barData.forEach((value, index) => {
-        const barHeight = (value / 100) * maxHeight;
-        const x = startX + index * (barWidth + barSpacing);
-        const y = startY - barHeight;
-
-        const gradient = ctx.createLinearGradient(0, y, 0, startY);
-        gradient.addColorStop(0, '#00d4ff');
-        gradient.addColorStop(1, '#0066ff');
+        const barWidth = ((width - 100) * layer.neurons) / 784;
+        const gradient = ctx.createLinearGradient(200, yPos, 200 + barWidth, yPos);
+        gradient.addColorStop(0, 'rgba(0, 212, 255, 0.6)');
+        gradient.addColorStop(1, 'rgba(0, 212, 255, 0.1)');
         ctx.fillStyle = gradient;
-        ctx.fillRect(x, y, barWidth, barHeight);
+        ctx.fillRect(200, yPos + 15, barWidth, 20);
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+        yPos += 60;
+    });
+
+    drawNeuralConnections(width, height, time);
+}
+
+function drawComputeContent(width, height) {
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+    ctx.shadowBlur = 5;
+    ctx.fillText('[ COMPUTE RESOURCES ]', 20, 30);
+    ctx.shadowBlur = 0;
+
+    const time = Date.now() / 1000;
+    const cpuUsage = 78 + Math.sin(time * 3) * 15;
+    const gpuUsage = 95 + Math.cos(time * 2.5) * 4;
+    const memUsage = 62 + Math.sin(time * 1.8) * 8;
+    const vramUsage = 88 + Math.cos(time * 2.2) * 10;
+
+    drawMetricCard(20, 60, 220, 90, 'CPU USAGE', `${cpuUsage.toFixed(1)}%`, '#00d4ff');
+    drawMetricCard(260, 60, 220, 90, 'GPU USAGE', `${gpuUsage.toFixed(1)}%`, '#ff00ff');
+
+    drawMetricCard(20, 170, 220, 90, 'RAM', `${memUsage.toFixed(1)}%`, '#00ff88');
+    drawMetricCard(260, 170, 220, 90, 'VRAM', `${vramUsage.toFixed(1)}%`, '#ffaa00');
+
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 12px Orbitron, monospace';
+    ctx.fillText('[ GPU CORES ACTIVITY ]', 20, 290);
+
+    const cores = 8;
+    const coreWidth = (width - 60) / cores;
+    for (let i = 0; i < cores; i++) {
+        const activity = 50 + Math.sin(time * 3 + i * 0.5) * 40;
+        const coreHeight = (activity / 100) * 200;
+        const x = 20 + i * coreWidth + 5;
+        const y = 500 - coreHeight;
+
+        const gradient = ctx.createLinearGradient(x, y, x, 500);
+        gradient.addColorStop(0, 'rgba(255, 0, 255, 0.8)');
+        gradient.addColorStop(1, 'rgba(0, 212, 255, 0.2)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x, y, coreWidth - 10, coreHeight);
+
+        ctx.strokeStyle = '#ff00ff';
         ctx.lineWidth = 1;
-        ctx.strokeRect(x, y, barWidth, barHeight);
+        ctx.strokeRect(x, y, coreWidth - 10, coreHeight);
 
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 12px Arial';
+        ctx.fillStyle = '#00d4ff';
+        ctx.font = '9px Orbitron, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(value + '%', x + barWidth / 2, y - 5);
-
-        ctx.fillStyle = '#888';
-        ctx.font = '10px Arial';
-        ctx.fillText(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][index], x + barWidth / 2, startY + 20);
-    });
-
-    ctx.strokeStyle = '#ff4757';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    const lineData = [30, 45, 35, 60, 55, 70, 65];
-    const lineStartY = 450;
-    lineData.forEach((value, index) => {
-        const x = startX + index * (barWidth + barSpacing) + barWidth / 2;
-        const y = lineStartY - value;
-        if (index === 0) {
-            ctx.moveTo(x, y);
-        } else {
-            ctx.lineTo(x, y);
-        }
-    });
-    ctx.stroke();
-
-    lineData.forEach((value, index) => {
-        const x = startX + index * (barWidth + barSpacing) + barWidth / 2;
-        const y = lineStartY - value;
-        ctx.fillStyle = '#ff4757';
-        ctx.beginPath();
-        ctx.arc(x, y, 5, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-    });
+        ctx.fillText(`C${i}`, x + (coreWidth - 10) / 2, 520);
+    }
 }
 
-function drawReportsContent(width, height) {
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 24px Arial';
-    ctx.fillText('Monthly Report', 20, 30);
+function drawTrainingContent(width, height) {
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+    ctx.shadowBlur = 5;
+    ctx.fillText('[ AI TRAINING MODULE ]', 20, 30);
+    ctx.shadowBlur = 0;
 
-    ctx.font = '14px Arial';
-    ctx.fillStyle = '#888';
-    ctx.fillText('November 2025', 20, 60);
+    const time = Date.now() / 1000;
+    const accuracy = 94.2 + Math.sin(time * 0.5) * 2;
+    const epoch = Math.floor((time % 100) / 2) + 1;
+    const loss = (0.12 - epoch * 0.001).toFixed(4);
 
-    let yPos = 100;
+    drawMetricCard(20, 60, 220, 90, 'ACCURACY', `${accuracy.toFixed(2)}%`, '#00ff88');
+    drawMetricCard(260, 60, 220, 90, 'EPOCH', `${epoch}/50`, '#00d4ff');
 
-    const sections = [
-        { title: 'Executive Summary', content: 'Performance metrics show significant growth across all sectors.' },
-        { title: 'Key Findings', content: 'User engagement increased by 45% compared to last month.' },
-        { title: 'Revenue Analysis', content: 'Total revenue reached $45.2K with a 12% increase.' },
-        { title: 'Recommendations', content: 'Continue current strategies and expand to new markets.' }
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 12px Orbitron, monospace';
+    ctx.fillText('[ TRAINING METRICS ]', 20, 180);
+
+    const metrics = [
+        { name: 'LEARNING RATE', value: '0.0001', status: 'OPTIMAL' },
+        { name: 'BATCH SIZE', value: '128', status: 'ACTIVE' },
+        { name: 'VALIDATION LOSS', value: loss, status: 'DECREASING' },
+        { name: 'GRADIENT NORM', value: '0.0234', status: 'STABLE' }
     ];
 
-    sections.forEach((section, index) => {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-        ctx.fillRect(20, yPos, width - 40, 100);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    let yPos = 200;
+    metrics.forEach(metric => {
+        ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
+        ctx.fillRect(20, yPos, width - 40, 60);
+        ctx.strokeStyle = '#00d4ff';
         ctx.lineWidth = 1;
-        ctx.strokeRect(20, yPos, width - 40, 100);
+        ctx.strokeRect(20, yPos, width - 40, 60);
 
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 16px Arial';
-        ctx.fillText(section.title, 35, yPos + 30);
+        ctx.fillStyle = '#00d4ff';
+        ctx.font = 'bold 11px Orbitron, monospace';
+        ctx.fillText(metric.name, 35, yPos + 20);
 
-        ctx.font = '14px Arial';
-        ctx.fillStyle = '#aaa';
-        wrapText(section.content, 35, yPos + 55, width - 70, 20);
+        ctx.font = 'bold 14px Orbitron, monospace';
+        ctx.fillText(metric.value, 35, yPos + 42);
 
-        yPos += 120;
+        ctx.fillStyle = '#00ff88';
+        ctx.font = '9px Orbitron, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`[ ${metric.status} ]`, width - 55, yPos + 35);
+        ctx.textAlign = 'left';
+
+        yPos += 70;
     });
 }
 
-function wrapText(text, x, y, maxWidth, lineHeight) {
-    const words = text.split(' ');
-    let line = '';
-    let currentY = y;
+function drawSystemsContent(width, height) {
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+    ctx.shadowBlur = 5;
+    ctx.fillText('[ SYSTEM DIAGNOSTICS ]', 20, 30);
+    ctx.shadowBlur = 0;
 
-    words.forEach((word) => {
-        const testLine = line + word + ' ';
-        const metrics = ctx.measureText(testLine);
-        if (metrics.width > maxWidth && line !== '') {
-            ctx.fillText(line, x, currentY);
-            line = word + ' ';
-            currentY += lineHeight;
-        } else {
-            line = testLine;
-        }
-    });
-    ctx.fillText(line, x, currentY);
-}
+    const time = Date.now() / 1000;
+    const temperature = 45 + Math.sin(time * 0.8) * 5;
+    const power = 850 + Math.cos(time * 1.2) * 50;
 
-function drawSettingsContent(width, height) {
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 24px Arial';
-    ctx.fillText('Settings', 20, 30);
+    drawMetricCard(20, 60, 220, 90, 'TEMP', `${temperature.toFixed(1)}°C`, '#ffaa00');
+    drawMetricCard(260, 60, 220, 90, 'POWER', `${power.toFixed(0)}W`, '#00d4ff');
 
-    const settings = [
-        { icon: '👤', name: 'Account', value: 'Manage your account' },
-        { icon: '🔔', name: 'Notifications', value: 'Enabled' },
-        { icon: '🎨', name: 'Appearance', value: 'Dark Mode' },
-        { icon: '🔒', name: 'Privacy', value: 'High Security' },
-        { icon: '🌐', name: 'Language', value: 'English' }
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 12px Orbitron, monospace';
+    ctx.fillText('[ SUBSYSTEMS STATUS ]', 20, 180);
+
+    const systems = [
+        { icon: '▦', name: 'QUANTUM CORES', status: 'ONLINE', color: '#00ff88' },
+        { icon: '◈', name: 'NEURAL ENGINE', status: 'ACTIVE', color: '#00d4ff' },
+        { icon: '▣', name: 'MEMORY BANKS', status: 'OPTIMAL', color: '#00ff88' },
+        { icon: '◬', name: 'SECURITY GRID', status: 'SECURED', color: '#00ff88' },
+        { icon: '◉', name: 'POWER CORE', status: 'STABLE', color: '#ffaa00' }
     ];
 
-    let yPos = 80;
-    settings.forEach((setting) => {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    let yPos = 200;
+    systems.forEach(system => {
+        ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
         ctx.fillRect(20, yPos, width - 40, 70);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.strokeStyle = system.color;
+        ctx.lineWidth = 1;
         ctx.strokeRect(20, yPos, width - 40, 70);
 
-        ctx.font = '32px Arial';
-        ctx.fillText(setting.icon, 35, yPos + 45);
+        ctx.fillStyle = system.color;
+        ctx.font = 'bold 20px Orbitron, monospace';
+        ctx.fillText(system.icon, 35, yPos + 40);
 
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 16px Arial';
-        ctx.fillText(setting.name, 90, yPos + 30);
+        ctx.fillStyle = '#00d4ff';
+        ctx.font = 'bold 11px Orbitron, monospace';
+        ctx.fillText(system.name, 70, yPos + 30);
 
-        ctx.font = '14px Arial';
-        ctx.fillStyle = '#888';
-        ctx.fillText(setting.value, 90, yPos + 50);
+        ctx.fillStyle = system.color;
+        ctx.font = '10px Orbitron, monospace';
+        ctx.fillText(`[ ${system.status} ]`, 70, yPos + 48);
 
-        yPos += 85;
+        yPos += 80;
     });
 }
 
-function drawProfileContent(width, height) {
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 24px Arial';
-    ctx.fillText('User Profile', 20, 30);
+function drawProtocolsContent(width, height) {
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 18px Orbitron, monospace';
+    ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+    ctx.shadowBlur = 5;
+    ctx.fillText('[ SECURITY PROTOCOLS ]', 20, 30);
+    ctx.shadowBlur = 0;
 
-    const avatarX = width / 2;
-    const avatarY = 120;
-    const avatarRadius = 60;
+    const time = Date.now() / 1000;
+    const threats = Math.floor(Math.sin(time * 0.3) * 2) + 3;
+    const blocked = Math.floor((time % 1000) / 10);
 
-    ctx.fillStyle = 'rgba(100, 150, 255, 0.3)';
-    ctx.beginPath();
-    ctx.arc(avatarX, avatarY, avatarRadius, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.strokeStyle = '#6496ff';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    drawMetricCard(20, 60, 220, 90, 'THREATS', `${threats}`, '#ff3333');
+    drawMetricCard(260, 60, 220, 90, 'BLOCKED', `${blocked}`, '#00ff88');
 
-    ctx.font = '48px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText('👤', avatarX, avatarY + 15);
+    ctx.fillStyle = '#00d4ff';
+    ctx.font = 'bold 12px Orbitron, monospace';
+    ctx.fillText('[ ACTIVE PROTOCOLS ]', 20, 180);
 
-    ctx.font = 'bold 20px Arial';
-    ctx.fillStyle = '#fff';
-    ctx.fillText('John Doe', avatarX, avatarY + 90);
-
-    ctx.font = '14px Arial';
-    ctx.fillStyle = '#888';
-    ctx.fillText('john.doe@example.com', avatarX, avatarY + 115);
-
-    const stats = [
-        { label: 'Projects', value: '24' },
-        { label: 'Tasks', value: '156' },
-        { label: 'Hours', value: '482' }
+    const protocols = [
+        { name: 'FIREWALL', level: 95, color: '#00ff88' },
+        { name: 'ENCRYPTION', level: 100, color: '#00d4ff' },
+        { name: 'INTRUSION DETECT', level: 88, color: '#00ff88' },
+        { name: 'DATA INTEGRITY', level: 92, color: '#00d4ff' },
+        { name: 'QUANTUM SHIELD', level: 78, color: '#ffaa00' }
     ];
 
-    let statX = 60;
-    const statY = 280;
-    const statBoxWidth = (width - 120) / 3;
+    let yPos = 200;
+    protocols.forEach(protocol => {
+        ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
+        ctx.fillRect(20, yPos, width - 40, 70);
+        ctx.strokeStyle = protocol.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(20, yPos, width - 40, 70);
 
-    stats.forEach((stat) => {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-        ctx.fillRect(statX, statY, statBoxWidth - 20, 80);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-        ctx.strokeRect(statX, statY, statBoxWidth - 20, 80);
+        ctx.fillStyle = '#00d4ff';
+        ctx.font = 'bold 11px Orbitron, monospace';
+        ctx.fillText(protocol.name, 35, yPos + 25);
 
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 28px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(stat.value, statX + (statBoxWidth - 20) / 2, statY + 35);
+        ctx.fillStyle = protocol.color;
+        ctx.font = 'bold 16px Orbitron, monospace';
+        ctx.fillText(`${protocol.level}%`, 35, yPos + 50);
 
-        ctx.font = '12px Arial';
-        ctx.fillStyle = '#888';
-        ctx.fillText(stat.label, statX + (statBoxWidth - 20) / 2, statY + 60);
+        const barWidth = ((width - 120) * protocol.level) / 100;
+        const gradient = ctx.createLinearGradient(180, yPos, 180 + barWidth, yPos);
+        gradient.addColorStop(0, `${protocol.color}80`);
+        gradient.addColorStop(1, `${protocol.color}20`);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(180, yPos + 30, barWidth, 15);
 
-        statX += statBoxWidth;
+        ctx.strokeStyle = protocol.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(180, yPos + 30, width - 220, 15);
+
+        yPos += 80;
     });
+}
 
+function drawMetricCard(x, y, width, height, label, value, color) {
+    const gradient = ctx.createLinearGradient(x, y, x + width, y + height);
+    gradient.addColorStop(0, `${color}15`);
+    gradient.addColorStop(1, `${color}05`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x, y, width, height);
+
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, width, height);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = color;
+    ctx.font = '10px Orbitron, monospace';
     ctx.textAlign = 'left';
+    ctx.fillText(`[ ${label} ]`, x + 15, y + 25);
+
+    ctx.font = 'bold 24px Orbitron, monospace';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.fillText(value, x + 15, y + 58);
+    ctx.shadowBlur = 0;
+
+    const pulse = Math.sin(Date.now() / 500) * 0.3 + 0.7;
+    ctx.fillStyle = `${color}${Math.floor(pulse * 255).toString(16).padStart(2, '0')}`;
+    ctx.fillRect(x + 5, y + height - 5, 3, 3);
+}
+
+function drawNeuralConnections(width, height, time) {
+    ctx.strokeStyle = 'rgba(0, 212, 255, 0.3)';
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i < 5; i++) {
+        const x1 = 50 + Math.sin(time + i) * 30;
+        const y1 = 450 + i * 20;
+        const x2 = width - 50 + Math.cos(time + i * 0.5) * 30;
+        const y2 = 450 + i * 20;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.bezierCurveTo(
+            x1 + (x2 - x1) * 0.3, y1 - 20,
+            x1 + (x2 - x1) * 0.7, y2 + 20,
+            x2, y2
+        );
+        ctx.stroke();
+
+        const pulse = (Math.sin(time * 2 + i) + 1) / 2;
+        ctx.fillStyle = `rgba(0, 212, 255, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(x1, y1, 3, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x2, y2, 3, 0, 2 * Math.PI);
+        ctx.fill();
+    }
 }
 
 function drawTaskbar() {
     const taskbarHeight = 80;
     const taskbarY = 0;
 
-    ctx.fillStyle = 'rgba(20, 20, 20, 0.95)';
+    const gradient = ctx.createLinearGradient(0, taskbarY, 0, taskbarHeight);
+    gradient.addColorStop(0, 'rgba(0, 212, 255, 0.1)');
+    gradient.addColorStop(1, 'rgba(0, 10, 30, 0.95)');
+    ctx.fillStyle = gradient;
     ctx.fillRect(0, taskbarY, canvas.width, taskbarHeight);
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = '#00d4ff';
+    ctx.shadowColor = 'rgba(0, 212, 255, 0.5)';
+    ctx.shadowBlur = 10;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, taskbarHeight);
     ctx.lineTo(canvas.width, taskbarHeight);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
     taskbarButtons.forEach((button, index) => {
         const isActive = button.open;
         const isHovered = (hoverState.left.buttonIndex === index || hoverState.right.buttonIndex === index);
 
         if (isActive) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+            const btnGradient = ctx.createLinearGradient(button.x, button.y, button.x, button.y + button.height);
+            btnGradient.addColorStop(0, 'rgba(0, 212, 255, 0.3)');
+            btnGradient.addColorStop(1, 'rgba(0, 212, 255, 0.1)');
+            ctx.fillStyle = btnGradient;
         } else if (isHovered) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.fillStyle = 'rgba(0, 212, 255, 0.15)';
         } else {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+            ctx.fillStyle = 'rgba(0, 212, 255, 0.05)';
         }
         ctx.fillRect(button.x, button.y, button.width, button.height);
 
-        ctx.strokeStyle = isActive ? '#fff' : 'rgba(255, 255, 255, 0.3)';
-        ctx.lineWidth = 2;
+        ctx.shadowColor = isActive ? 'rgba(0, 212, 255, 0.8)' : 'rgba(0, 212, 255, 0.3)';
+        ctx.shadowBlur = isActive ? 10 : 0;
+        ctx.strokeStyle = isActive ? '#00d4ff' : 'rgba(0, 212, 255, 0.5)';
+        ctx.lineWidth = isActive ? 2 : 1;
         ctx.strokeRect(button.x, button.y, button.width, button.height);
+        ctx.shadowBlur = 0;
 
-        ctx.font = '24px Arial';
-        ctx.fillStyle = '#fff';
+        ctx.font = '20px Orbitron, monospace';
+        ctx.fillStyle = '#00d4ff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(button.icon, button.x + button.width / 2, button.y + 20);
+        ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+        ctx.shadowBlur = 5;
+        ctx.fillText(button.icon, button.x + button.width / 2, button.y + 18);
+        ctx.shadowBlur = 0;
 
-        ctx.font = '12px Arial';
+        ctx.font = 'bold 9px Orbitron, monospace';
         ctx.fillText(button.title, button.x + button.width / 2, button.y + 45);
 
         if (isHovered) {
             const progress = index === hoverState.left.buttonIndex ? hoverState.left.progress : hoverState.right.progress;
             if (progress > 0) {
                 const progressWidth = button.width * progress;
-                ctx.fillStyle = '#00d4ff';
+                const progGradient = ctx.createLinearGradient(button.x, 0, button.x + progressWidth, 0);
+                progGradient.addColorStop(0, '#00d4ff');
+                progGradient.addColorStop(1, '#00ff88');
+                ctx.fillStyle = progGradient;
+                ctx.shadowColor = 'rgba(0, 212, 255, 0.8)';
+                ctx.shadowBlur = 5;
                 ctx.fillRect(button.x, button.y + button.height - 3, progressWidth, 3);
+                ctx.shadowBlur = 0;
             }
         }
     });
@@ -904,14 +963,23 @@ function drawTaskbar() {
 
 function detectPinch(landmarks) {
     const thumbTip = landmarks[4];
+    const thumbBase = landmarks[2];
     const indexTip = landmarks[8];
+    const indexBase = landmarks[5];
 
     const distance = Math.sqrt(
         Math.pow(thumbTip.x - indexTip.x, 2) +
         Math.pow(thumbTip.y - indexTip.y, 2)
     );
 
-    return distance < 0.08;
+    const thumbExtended = Math.sqrt(
+        Math.pow(thumbTip.x - thumbBase.x, 2) +
+        Math.pow(thumbTip.y - thumbBase.y, 2)
+    ) > 0.08;
+
+    const indexExtended = (indexBase.y - indexTip.y) > 0.04;
+
+    return distance < 0.06 && thumbExtended && indexExtended;
 }
 
 function detectIndexPointing(landmarks) {
@@ -941,21 +1009,29 @@ function detectMiddleFinger(landmarks) {
 function drawIndexCircle(x, y, color, hoverState) {
     const radius = INDEX_CIRCLE_RADIUS;
 
-    ctx.globalAlpha = 0.4;
+    ctx.globalAlpha = 0.2;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, 2 * Math.PI);
-    ctx.fillStyle = color;
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, `${color}80`);
+    gradient.addColorStop(1, `${color}20`);
+    ctx.fillStyle = gradient;
     ctx.fill();
     ctx.globalAlpha = 1.0;
 
-    ctx.strokeStyle = '#fff';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, 2 * Math.PI);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
     if (hoverState.progress > 0) {
         ctx.strokeStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 15;
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         const startAngle = -Math.PI / 2;
@@ -963,68 +1039,50 @@ function drawIndexCircle(x, y, color, hoverState) {
         ctx.beginPath();
         ctx.arc(x, y, radius + 5, startAngle, endAngle);
         ctx.stroke();
-    }
-}
-
-function drawIndexCircleWithCloseProgress(x, y, color, closeProgress) {
-    const radius = INDEX_CIRCLE_RADIUS;
-
-    ctx.globalAlpha = 0.4;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, 2 * Math.PI);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.globalAlpha = 1.0;
-
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, 2 * Math.PI);
-    ctx.stroke();
-
-    if (closeProgress > 0) {
-        ctx.strokeStyle = '#ff0000';
-        ctx.lineWidth = 6;
-        ctx.lineCap = 'round';
-        const startAngle = -Math.PI / 2;
-        const endAngle = startAngle + (2 * Math.PI * closeProgress);
-        ctx.beginPath();
-        ctx.arc(x, y, radius + 5, startAngle, endAngle);
-        ctx.stroke();
+        ctx.shadowBlur = 0;
     }
 }
 
 function drawPinchCircle(x, y, color, hoverState) {
     const radius = INDEX_CIRCLE_RADIUS * 1.3;
 
-    ctx.globalAlpha = 0.6;
+    ctx.globalAlpha = 0.3;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, 2 * Math.PI);
-    ctx.fillStyle = color;
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, `${color}AA`);
+    gradient.addColorStop(1, `${color}20`);
+    ctx.fillStyle = gradient;
     ctx.fill();
     ctx.globalAlpha = 1.0;
 
-    ctx.strokeStyle = '#fff';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 15;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, radius - 3, 0, 2 * Math.PI);
     ctx.stroke();
 
-    ctx.strokeStyle = color;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, 2 * Math.PI);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    ctx.globalAlpha = 0.8;
-    ctx.fillStyle = '#fff';
+    ctx.globalAlpha = 1.0;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.arc(x, y, 4, 0, 2 * Math.PI);
     ctx.fill();
-    ctx.globalAlpha = 1.0;
+    ctx.shadowBlur = 0;
 
     if (hoverState.progress > 0) {
         ctx.strokeStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 20;
         ctx.lineWidth = 8;
         ctx.lineCap = 'round';
         const startAngle = -Math.PI / 2;
@@ -1032,6 +1090,7 @@ function drawPinchCircle(x, y, color, hoverState) {
         ctx.beginPath();
         ctx.arc(x, y, radius + 6, startAngle, endAngle);
         ctx.stroke();
+        ctx.shadowBlur = 0;
     }
 }
 

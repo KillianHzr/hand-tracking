@@ -3,8 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hand Tracking - Étape 1</title>
+    <title>J.A.R.V.I.S. Interface</title>
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
         * {
             margin: 0;
             padding: 0;
@@ -12,9 +14,9 @@
         }
 
         body {
-            font-family: Arial, sans-serif;
+            font-family: 'Orbitron', monospace;
             overflow: hidden;
-            background-color: #000;
+            background: radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
         }
 
         #container {
@@ -31,11 +33,11 @@
             top: 20px;
             right: 20px;
             width: 320px;
-            height: 240px;
-            border: 3px solid #fff;
-            border-radius: 10px;
+            border: 2px solid #00d4ff;
+            border-radius: 3px;
             z-index: 10;
-            box-shadow: 0 4px 15px rgba(255, 255, 255, 0.3);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.6),
+                        inset 0 0 20px rgba(0, 212, 255, 0.1);
             transform: scaleX(-1);
         }
 
@@ -45,26 +47,34 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background-color: #000;
+            background: radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
         }
 
         #info {
             position: absolute;
             top: 20px;
             left: 20px;
-            color: #fff;
-            font-size: 14px;
-            background-color: rgba(0, 0, 0, 0.7);
-            padding: 10px;
-            border-radius: 5px;
+            color: #00d4ff;
+            font-size: 11px;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.1) 0%, rgba(0, 100, 150, 0.1) 100%);
+            padding: 15px;
+            border: 1px solid #00d4ff;
+            border-radius: 3px;
             z-index: 10;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.3),
+                        inset 0 0 15px rgba(0, 212, 255, 0.05);
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
 
         #loading {
             position: absolute;
-            color: #fff;
+            color: #00d4ff;
             font-size: 20px;
             text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.8);
         }
 
         #middleFingerAlert {
@@ -72,28 +82,31 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            color: #fff;
+            color: #00d4ff;
             font-size: 48px;
             font-weight: bold;
-            background-color: rgba(255, 0, 0, 0.8);
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.2) 0%, rgba(0, 100, 150, 0.2) 100%);
             padding: 30px 60px;
-            border-radius: 20px;
+            border: 2px solid #00d4ff;
+            border-radius: 5px;
             z-index: 20;
             display: none;
             text-align: center;
-            box-shadow: 0 8px 30px rgba(255, 0, 0, 0.5);
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.6),
+                        inset 0 0 30px rgba(0, 212, 255, 0.1);
+            text-shadow: 0 0 15px rgba(0, 212, 255, 1);
         }
     </style>
 </head>
 <body>
     <div id="container">
-        <div id="loading">Chargement de la détection des mains...</div>
+        <div id="loading">Initializing J.A.R.V.I.S. Interface...</div>
         <video id="videoElement" autoplay playsinline></video>
         <canvas id="canvas"></canvas>
         <div id="info">
-            <div>Mains détectées : <span id="handCount">0</span></div>
-            <div>Main gauche : <span id="leftHand">Non détectée</span></div>
-            <div>Main droite : <span id="rightHand">Non détectée</span></div>
+            <div>[ HANDS DETECTED: <span id="handCount">0</span> ]</div>
+            <div>[ LEFT: <span id="leftHand">OFFLINE</span> ]</div>
+            <div>[ RIGHT: <span id="rightHand">OFFLINE</span> ]</div>
         </div>
         <div id="middleFingerAlert"></div>
     </div>
