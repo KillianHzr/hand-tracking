@@ -5,31 +5,36 @@ const videoElement = document.getElementById('videoElement');
 const handCountElement = document.getElementById('handCount');
 const leftHandElement = document.getElementById('leftHand');
 const rightHandElement = document.getElementById('rightHand');
+const aiConfidenceElement = document.getElementById('aiConfidence');
+const aiClassElement = document.getElementById('aiClass');
+
+// --- KNN CLASSIFIER SETUP ---
+const classifier = knnClassifier.create();
+let net;
+// Indicateur pour savoir si on a assez de données pour prédire
+let isModelTrained = false;
 
 // --- CONFIGURATION TRANSITION ---
-const TRANSITION_DURATION = 3000; // Durée en ms de l'écran glitch
+const TRANSITION_DURATION = 3000;
 
 // Custom cursor setup
 const customCursor = document.getElementById('custom-cursor');
 const cursorCtx = customCursor.getContext('2d');
 
-let canGrabMouse = false; // État global pour le curseur souris
+let canGrabMouse = false;
 
 function drawCustomCursor(isDown = false, isGrabbable = false) {
     cursorCtx.clearRect(0, 0, 50, 50);
 
     const size = isDown ? 35 : 30;
-    const color = isGrabbable ? '#00ff88' : '#ff6600'; // Vert si on peut attraper
+    const color = isGrabbable ? '#00ff88' : '#ff6600';
 
-    // Glow effect
     cursorCtx.globalAlpha = 0.3;
     cursorCtx.beginPath();
 
     if (isGrabbable) {
-        // Forme carrée pour le grab
         cursorCtx.rect(0, 0, size * 0.8, size * 0.8);
     } else {
-        // Triangle standard
         cursorCtx.moveTo(0, 0);
         cursorCtx.lineTo(0, size);
         cursorCtx.lineTo(size * 0.7, size * 0.7);
@@ -43,29 +48,21 @@ function drawCustomCursor(isDown = false, isGrabbable = false) {
     cursorCtx.fill();
     cursorCtx.globalAlpha = 1.0;
 
-    // DESSIN PRINCIPAL (STROKE OU FILL)
-
     if (isGrabbable) {
         if (isDown) {
-            // --- GRAB ACTIF (CLIC MAINTENU) : CARRÉ PLEIN ---
             cursorCtx.fillStyle = color;
             cursorCtx.shadowColor = color;
             cursorCtx.shadowBlur = 15;
             cursorCtx.fillRect(2, 2, size * 0.8, size * 0.8);
-
-            // Petit détail "verrouillé" au centre
             cursorCtx.fillStyle = '#000';
             cursorCtx.fillRect(size * 0.3 + 2, size * 0.3 + 2, size * 0.2, size * 0.2);
             cursorCtx.shadowBlur = 0;
         } else {
-            // --- GRAB POSSIBLE (SURVOL) : CARRÉ VIDE ---
             cursorCtx.strokeStyle = color;
             cursorCtx.lineWidth = 2;
             cursorCtx.shadowColor = color;
             cursorCtx.shadowBlur = 10;
             cursorCtx.strokeRect(2, 2, size * 0.8, size * 0.8);
-
-            // Petit + au milieu
             cursorCtx.beginPath();
             cursorCtx.moveTo(size * 0.4 + 2, size * 0.2 + 2);
             cursorCtx.lineTo(size * 0.4 + 2, size * 0.6 + 2);
@@ -75,7 +72,6 @@ function drawCustomCursor(isDown = false, isGrabbable = false) {
             cursorCtx.shadowBlur = 0;
         }
     } else {
-        // --- CURSEUR STANDARD ---
         cursorCtx.strokeStyle = color;
         cursorCtx.lineWidth = 2;
         cursorCtx.shadowColor = color;
@@ -95,7 +91,6 @@ function updateCustomCursorPosition(x, y) {
     customCursor.style.top = y + 'px';
 }
 
-// Initialize cursor
 drawCustomCursor();
 
 document.addEventListener('mousemove', (e) => {
@@ -151,7 +146,6 @@ const CIRCLE_RADIUS = 50;
 const INDEX_CIRCLE_RADIUS = 25;
 const HOVER_DURATION = 2000;
 
-// Ajout de animProgress pour l'animation d'ouverture/fermeture
 let tabs = [
     { id: 'neural', title: 'NEURAL NET', icon: '◉', open: true, animProgress: 1, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
     { id: 'compute', title: 'COMPUTE', icon: '▣', open: false, animProgress: 0, x: 0, y: 0, scale: 1, bouncing: false, bounceFrame: 0 },
@@ -204,14 +198,46 @@ hands_detector.setOptions({
     minTrackingConfidence: 0.7
 });
 
-hands_detector.onResults(onResults);
+// --- LOGIQUE HYBRIDE : GÉOMÉTRIE + KNN ---
+// Nous gardons une référence globale aux landmarks pour l'entraînement
+let currentLandmarksForTraining = null;
 
-function onResults(results) {
+hands_detector.onResults(async (results) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawInterface();
 
     hands.left = null;
     hands.right = null;
+    currentLandmarksForTraining = null; // Reset
+
+    // --- KNN PREDICTION LOOP ---
+    // On ne prédit que s'il y a des mains et que le modèle est entraîné
+    let aiGestureLabel = "Neutral";
+
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        currentLandmarksForTraining = results.multiHandLandmarks[0]; // On prend la première main pour l'entraînement
+
+        if (isModelTrained) {
+            // Conversion des landmarks (21 points x,y,z) en tenseur pour le KNN
+            const landmarks = results.multiHandLandmarks[0];
+            const tensorInput = flatLandmarksToTensor(landmarks);
+
+            try {
+                const result = await classifier.predictClass(tensorInput);
+                aiGestureLabel = result.label;
+                const conf = result.confidences[result.label];
+
+                aiClassElement.textContent = aiGestureLabel;
+                aiConfidenceElement.textContent = Math.round(conf * 100);
+            } catch (e) {
+                console.warn("KNN prediction error", e);
+            }
+        }
+    } else {
+        aiClassElement.textContent = "NONE";
+        aiConfidenceElement.textContent = "--";
+    }
+
 
     if (results.multiHandLandmarks && results.multiHandedness) {
         handCountElement.textContent = results.multiHandLandmarks.length;
@@ -225,6 +251,7 @@ function onResults(results) {
             const middleBase = landmarks[9];
             const palmX = (wrist.x + middleBase.x) / 2;
             const palmY = (wrist.y + middleBase.y) / 2;
+            // Coordonnées pour l'interface (Géométrie)
             const x = canvas.width - (palmX * canvas.width);
             const y = palmY * canvas.height;
 
@@ -236,9 +263,35 @@ function onResults(results) {
             const thumbX = canvas.width - (thumbTip.x * canvas.width);
             const thumbY = thumbTip.y * canvas.height;
 
-            const isFist = detectFist(landmarks);
-            const isMiddleFinger = detectMiddleFinger(landmarks);
-            const isPinching = detectPinch(landmarks);
+            // --- FUSION DES DÉCISIONS (HYBRIDE) ---
+
+            // 1. Détection Géométrique (Baseline)
+            const geomFist = detectFist(landmarks);
+            const geomMiddle = detectMiddleFinger(landmarks);
+            const geomPinch = detectPinch(landmarks);
+
+            // 2. Fusion avec l'IA
+            // Si le modèle est entraîné, l'IA a la priorité pour les états globaux (Fist/Middle)
+            // Mais on garde la géométrie pour le pincement précis (Interaction UI fine)
+
+            let isFist = geomFist;
+            let isMiddleFinger = geomMiddle;
+            let isPinching = geomPinch;
+
+            if (isModelTrained) {
+                // L'IA remplace la logique géométrique stricte pour le geste "Duck You"
+                if (aiGestureLabel === "Middle") {
+                    isMiddleFinger = true;
+                } else if (aiGestureLabel === "Neutral" || aiGestureLabel === "Fist") {
+                    isMiddleFinger = false; // Réduit les faux positifs géométriques
+                }
+
+                // L'IA aide le "Grab" global (Fist), mais on garde le Pinch géométrique pour la précision
+                if (aiGestureLabel === "Fist") {
+                    isPinching = true; // Le poing fermé active le drag
+                }
+            }
+
             const handSide = isLeft ? 'left' : 'right';
             const pinchX = indexX;
             const pinchY = indexY;
@@ -250,7 +303,8 @@ function onResults(results) {
 
             if (!isPinching) {
                 const isIndexPointing = detectIndexPointing(landmarks);
-                if (isIndexPointing) {
+                // On peut être plus relax sur l'index pointing si on n'est pas en Fist/Middle
+                if (isIndexPointing || (!isFist && !isMiddleFinger)) {
                     for (let i = 0; i < closeButtons.length; i++) {
                         if (isPointInCloseButton(indexX, indexY, i)) {
                             isHoveringCloseButton = true;
@@ -271,7 +325,6 @@ function onResults(results) {
                 }
             }
 
-            // Vérifier le survol des entêtes pour le curseur GRAB (mais pas si sur bouton de fermeture)
             let isHoveringHeader = false;
             if (!isPinching && !isHoveringCloseButton) {
                 isHoveringHeader = isPointInTabHeader(indexX, indexY);
@@ -302,13 +355,10 @@ function onResults(results) {
             const color = isLeft ? '#00d4ff' : '#00ff88';
 
             if (isPinching) {
-                // Utilise maintenant le design carré pour le grab actif
                 drawPinchCircle(pinchX, pinchY, color, hoverState[handSide]);
             } else {
                 const isHoveringClose = closeButtonHoverState[handSide].hovering;
                 const progress = isHoveringClose ? closeButtonHoverState[handSide].progress : hoverState[handSide].progress;
-
-                // Passer l'état isHoveringHeader pour changer le visuel
                 drawIndexCircle(indexX, indexY, color, { progress }, isHoveringHeader);
             }
         }
@@ -335,10 +385,72 @@ function onResults(results) {
     }
 
     handleMouseInteraction();
+});
+
+// Helper: Transforme les landmarks Mediapipe en tenseur utilisable par le KNN
+function flatLandmarksToTensor(landmarks) {
+    // On extrait juste les coordonnées x,y,z de chaque point (21 points)
+    const values = [];
+    for(let lm of landmarks){
+        values.push(lm.x, lm.y, lm.z);
+    }
+    // Forme [21 * 3] -> [63]
+    return tf.tensor(values);
 }
 
+// --- TRAINING UI LOGIC ---
+const trainingPanel = document.getElementById('training-panel');
+let exampleCounts = { Neutral: 0, Fist: 0, Middle: 0 };
+
+document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 't') {
+        trainingPanel.classList.toggle('visible');
+    }
+    // Save / Load shortcuts
+    if (e.key.toLowerCase() === 's') saveModel();
+    if (e.key.toLowerCase() === 'l') loadModel();
+});
+
+function addExample(label) {
+    if (currentLandmarksForTraining) {
+        const tensor = flatLandmarksToTensor(currentLandmarksForTraining);
+        classifier.addExample(tensor, label);
+        exampleCounts[label]++;
+        updateTrainingStatus();
+        isModelTrained = true; // On considère qu'on peut commencer à prédire
+    } else {
+        alert("Aucune main détectée pour l'entraînement !");
+    }
+}
+
+function updateTrainingStatus() {
+    const statusDiv = document.getElementById('training-status');
+    statusDiv.innerHTML = `
+        Neutral: ${exampleCounts.Neutral} <br>
+        Fist: ${exampleCounts.Fist} <br>
+        Middle: ${exampleCounts.Middle}
+    `;
+}
+
+document.getElementById('btn-train-neutral').addEventListener('click', () => addExample('Neutral'));
+document.getElementById('btn-train-fist').addEventListener('click', () => addExample('Fist'));
+document.getElementById('btn-train-middle').addEventListener('click', () => addExample('Middle'));
+
+async function saveModel() {
+    // Note: knnClassifier ne supporte pas l'export direct JSON simplement.
+    // Pour un prototype simple, on ne persiste pas ici, ou on devrait serializer le dataset.
+    // Pour l'instant, c'est du live-training par session.
+    alert("Fonctionnalité de sauvegarde non implémentée dans cette version simplifiée (nécessite sérialisation des tenseurs). L'entraînement est pour la session actuelle.");
+}
+
+async function loadModel() {
+    alert("Fonctionnalité de chargement non implémentée.");
+}
+
+
+// --- RESTE DU CODE EXISTANT (RENDU GRAPHIQUE) ---
+
 function handleMouseInteraction() {
-    // Check if mouse over close button first - no GRAB on close buttons
     let isOverCloseButton = false;
     for (let i = 0; i < closeButtons.length; i++) {
         if (isPointInCloseButton(mouseState.x, mouseState.y, i)) {
@@ -347,13 +459,11 @@ function handleMouseInteraction() {
         }
     }
 
-    // Check if mouse over header for GRAB cursor (but not if over close button)
     canGrabMouse = !isOverCloseButton && isPointInTabHeader(mouseState.x, mouseState.y);
 
     if (isTouchDevice) {
         if (mouseState.isDown) {
             if (!mouseState.dragging) {
-                // Don't start drag if clicking on close button
                 if (!isOverCloseButton) {
                     for (let i = 0; i < tabs.length; i++) {
                         if (!tabs[i].open) continue;
@@ -385,16 +495,14 @@ function handleMouseInteraction() {
         return;
     }
 
-    // Gestion du drag pour la souris
     if (mouseState.isDown) {
         if (!mouseState.dragging) {
-            // Don't start drag if clicking on close button
             if (!isOverCloseButton) {
                 for (let i = 0; i < tabs.length; i++) {
                     if (!tabs[i].open) continue;
 
                     const tabWidth = 500;
-                    const tabHeight = 40; // Header only
+                    const tabHeight = 40;
 
                     if (mouseState.x >= tabs[i].x && mouseState.x <= tabs[i].x + tabWidth &&
                         mouseState.y >= tabs[i].y && mouseState.y <= tabs[i].y + tabHeight) {
@@ -417,13 +525,11 @@ function handleMouseInteraction() {
         }
     }
 
-    // Pas de système de progression pour la souris - elle reste visuelle seulement
     mouseState.hovering = false;
     mouseState.progress = 0;
     mouseState.buttonIndex = -1;
 }
 
-// Helper to detect if point is in any tab header
 function isPointInTabHeader(x, y) {
     const isMobile = canvas.width < 768;
     const tabWidth = isMobile ? Math.min(400, canvas.width - 40) : 500;
@@ -486,7 +592,6 @@ function updateMiddleFingerAlert() {
 }
 
 function detectFist(landmarks) {
-    const palmBase = landmarks[0];
     const fingerTips = [landmarks[8], landmarks[12], landmarks[16], landmarks[20]];
     const fingerBases = [landmarks[5], landmarks[9], landmarks[13], landmarks[17]];
     let closedFingers = 0;
@@ -590,7 +695,6 @@ function handleCloseButtonClick(closeButtonIndex) {
 function handleDrag(handSide, pinchX, pinchY) {
     const state = dragState[handSide];
     if (!state.dragging) {
-        // Check if pinching on close button - don't start drag
         let isOnCloseButton = false;
         for (let i = 0; i < closeButtons.length; i++) {
             if (isPointInCloseButton(pinchX, pinchY, i)) {
@@ -635,12 +739,9 @@ function releaseDrag(handSide) {
 
 function updateBounceAnimations() {
     tabs.forEach(tab => {
-        // Animation d'ouverture / fermeture
         const target = tab.open ? 1 : 0;
-        // Interpolation simple (lerp)
         tab.animProgress += (target - tab.animProgress) * 0.1;
 
-        // Limiter les erreurs de virgule flottante
         if (Math.abs(target - tab.animProgress) < 0.001) tab.animProgress = target;
 
         if (tab.bouncing) {
@@ -679,7 +780,6 @@ function drawTabs() {
     closeButtons = [];
 
     tabs.forEach((tab, index) => {
-        // On dessine si animProgress > 0.01, même si open est false (pour l'anim de fermeture)
         if (tab.animProgress < 0.01) return;
 
         let x, y;
@@ -693,33 +793,26 @@ function drawTabs() {
             y = tab.y;
         }
 
-        // Combinaison de l'échelle de rebond et de l'animation d'ouverture
-        // Effet pop-up: scale commence petit et grandit
         const animScale = tab.animProgress;
         const combinedScale = tab.scale * animScale;
 
-        // Centre de transformation pour le scale
         const centerX = x + tabWidth / 2;
         const centerY = y + tabHeight / 2;
 
         ctx.save();
 
-        // Transparence globale basée sur l'animation
         ctx.globalAlpha = tab.animProgress;
 
-        // Translation vers le centre pour scaler
         ctx.translate(centerX, centerY);
         ctx.scale(combinedScale, combinedScale);
         ctx.translate(-centerX, -centerY);
 
-        // Fond avec opacité plus élevée pour meilleure superposition
         const gradient = ctx.createLinearGradient(x, y, x + tabWidth, y + tabHeight);
         gradient.addColorStop(0, 'rgba(10, 22, 40, 0.92)');
         gradient.addColorStop(1, 'rgba(0, 15, 30, 0.95)');
         ctx.fillStyle = gradient;
         ctx.fillRect(x, y, tabWidth, tabHeight);
 
-        // Bordure
         ctx.shadowColor = 'rgba(0, 212, 255, 0.5)';
         ctx.shadowBlur = 15;
         ctx.strokeStyle = '#00d4ff';
@@ -727,7 +820,6 @@ function drawTabs() {
         ctx.strokeRect(x, y, tabWidth, tabHeight);
         ctx.shadowBlur = 0;
 
-        // Header
         const headerGradient = ctx.createLinearGradient(x, y, x, y + 40);
         headerGradient.addColorStop(0, 'rgba(0, 212, 255, 0.2)');
         headerGradient.addColorStop(1, 'rgba(0, 212, 255, 0.05)');
@@ -738,7 +830,6 @@ function drawTabs() {
         ctx.lineWidth = 1;
         ctx.strokeRect(x, y, tabWidth, 40);
 
-        // Titre
         ctx.fillStyle = '#00d4ff';
         ctx.font = 'bold 14px Orbitron, monospace';
         ctx.textAlign = 'left';
@@ -748,7 +839,6 @@ function drawTabs() {
         ctx.fillText(`${tab.icon} ${tab.title}`, x + 15, y + 20);
         ctx.shadowBlur = 0;
 
-        // Bouton fermer
         const closeButtonX = x + (tabWidth - 45);
         const closeButtonY = y + 8;
         const closeButtonSize = 30;
@@ -762,10 +852,9 @@ function drawTabs() {
 
         drawCloseButton(closeButtonX, closeButtonY, closeButtonSize, closeButtons.length - 1);
 
-        // Contenu
         drawTabContent(tab.id, x, y + 50, tabWidth, tabHeight - 50);
 
-        ctx.restore(); // Restaure context (supprime scale et translation)
+        ctx.restore();
 
         count++;
     });
@@ -1239,7 +1328,6 @@ function detectMiddleFinger(landmarks) {
     return middleExtended && indexClosed && ringClosed && pinkyClosed;
 }
 
-// Modified to accept header hover state
 function drawIndexCircle(x, y, color, hoverState, isHoveringHeader = false) {
     const radius = INDEX_CIRCLE_RADIUS;
 
@@ -1260,12 +1348,10 @@ function drawIndexCircle(x, y, color, hoverState, isHoveringHeader = false) {
     ctx.beginPath();
 
     if (isHoveringHeader) {
-        // Change shape to square-ish or indicate grab
         const s = radius * 0.8;
         ctx.rect(x - s, y - s, s * 2, s * 2);
         ctx.stroke();
 
-        // Add text label
         ctx.font = '10px Orbitron, monospace';
         ctx.fillStyle = color;
         ctx.fillText("GRAB", x + radius + 5, y);
@@ -1291,12 +1377,9 @@ function drawIndexCircle(x, y, color, hoverState, isHoveringHeader = false) {
     }
 }
 
-// Renommée conceptuellement en "drawPinchVisual" (carré) mais garde le nom pour la compatibilité
 function drawPinchCircle(x, y, color, hoverState) {
-    // Taille basée sur le rayon précédent pour garder l'échelle
-    const size = INDEX_CIRCLE_RADIUS * 0.8; // Demi-côté du carré
+    const size = INDEX_CIRCLE_RADIUS * 0.8;
 
-    // --- FOND LUMINEUX DU CARRÉ ---
     ctx.globalAlpha = 0.4;
     const gradient = ctx.createRadialGradient(x, y, 0, x, y, size * 1.5);
     gradient.addColorStop(0, `${color}CC`);
@@ -1304,11 +1387,10 @@ function drawPinchCircle(x, y, color, hoverState) {
     ctx.fillStyle = gradient;
 
     ctx.beginPath();
-    ctx.rect(x - size, y - size, size * 2, size * 2); // Carré centré
+    ctx.rect(x - size, y - size, size * 2, size * 2);
     ctx.fill();
     ctx.globalAlpha = 1.0;
 
-    // --- CONTOUR DU CARRÉ (FORCE) ---
     ctx.shadowColor = color;
     ctx.shadowBlur = 20;
     ctx.strokeStyle = color;
@@ -1318,7 +1400,6 @@ function drawPinchCircle(x, y, color, hoverState) {
     ctx.rect(x - size, y - size, size * 2, size * 2);
     ctx.stroke();
 
-    // --- POINT CENTRAL "LOCK" ---
     ctx.fillStyle = '#fff';
     ctx.shadowBlur = 10;
     ctx.beginPath();
@@ -1326,46 +1407,15 @@ function drawPinchCircle(x, y, color, hoverState) {
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // --- BARRE DE PROGRESSION (Optionnelle si on pinch pour drag, mais garde la logique) ---
     if (hoverState.progress > 0) {
         ctx.strokeStyle = color;
         ctx.shadowColor = color;
         ctx.shadowBlur = 20;
         ctx.lineWidth = 4;
-        // Dessine une barre de progression autour du carré
-        const perimeter = size * 8; // 4 côtés * (size*2)
-        const drawLength = perimeter * hoverState.progress;
-
-        ctx.beginPath();
-        // Logique simplifiée : tracer le rect par dessus
-        // Pour un effet visuel simple, on peut juste faire un 2ème carré plus large qui apparait
         const pSize = size + 5;
+        ctx.beginPath();
         ctx.rect(x - pSize, y - pSize, pSize * 2, pSize * 2);
         ctx.stroke();
-    }
-}
-
-function drawHandLandmarks(landmarks, color) {
-    const connections = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [0, 9], [9, 10], [10, 11], [11, 12], [0, 13], [13, 14], [14, 15], [15, 16], [0, 17], [17, 18], [18, 19], [19, 20], [5, 9], [9, 13], [13, 17]];
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.5;
-    for (const [start, end] of connections) {
-        const startPoint = landmarks[start];
-        const endPoint = landmarks[end];
-        ctx.beginPath();
-        ctx.moveTo(canvas.width - (startPoint.x * canvas.width), startPoint.y * canvas.height);
-        ctx.lineTo(canvas.width - (endPoint.x * canvas.width), endPoint.y * canvas.height);
-        ctx.stroke();
-    }
-    ctx.globalAlpha = 1.0;
-    for (const landmark of landmarks) {
-        const x = canvas.width - (landmark.x * canvas.width);
-        const y = landmark.y * canvas.height;
-        ctx.beginPath();
-        ctx.arc(x, y, 3, 0, 2 * Math.PI);
-        ctx.fillStyle = color;
-        ctx.fill();
     }
 }
 
@@ -1383,9 +1433,7 @@ canvas.addEventListener('mouseup', (e) => {
     if (isTouchDevice) return;
     mouseState.isDown = false;
 
-    // Si on n'est pas en train de drag, vérifier si on clique sur un bouton
     if (!mouseState.dragging) {
-        // Vérifier les boutons de fermeture en premier
         let clicked = false;
         for (let i = 0; i < closeButtons.length; i++) {
             if (isPointInCloseButton(mouseState.x, mouseState.y, i)) {
@@ -1395,7 +1443,6 @@ canvas.addEventListener('mouseup', (e) => {
             }
         }
 
-        // Si pas de bouton de fermeture cliqué, vérifier les boutons de la taskbar
         if (!clicked) {
             for (let i = 0; i < taskbarButtons.length; i++) {
                 if (isPointInTaskbarButton(mouseState.x, mouseState.y, i)) {
@@ -1405,7 +1452,6 @@ canvas.addEventListener('mouseup', (e) => {
             }
         }
     } else {
-        // Fin du drag
         const tabIndex = mouseState.tabIndex;
         if (tabIndex !== -1 && tabs[tabIndex].open) {
             tabs[tabIndex].bouncing = true;
@@ -1462,7 +1508,7 @@ canvas.addEventListener('touchend', (e) => {
     }
 });
 
-/* --- GESTION DE L'INTRO ET DU TUTORIEL --- */
+// --- INTRO ET TUTORIEL ---
 const introLayer = document.getElementById('intro-layer');
 const transitionLayer = document.getElementById('transition-layer');
 const immersiveLoader = document.getElementById('immersive-loader');
@@ -1475,35 +1521,33 @@ const tutoTitle = document.getElementById('tuto-title');
 const tutoDesc = document.getElementById('tuto-desc');
 const dots = document.querySelectorAll('.dot');
 
-let cameraInitialized = false; // Pour éviter de relancer la caméra si déjà active
+let cameraInitialized = false;
 
-// Données du tutoriel
 const tutorialSteps = [
     {
-        title: "ACTIVATION CAMÉRA", // Étape 0
+        title: "ACTIVATION CAMÉRA",
         desc: "Initialisation du flux optique en cours. Veuillez autoriser l'accès à la caméra dans votre navigateur pour calibrer les capteurs.",
         img: "tuto/tuto_step_1-zoom.png"
     },
     {
-        title: "SUIVI DES MAINS", // Étape 1
+        title: "SUIVI DES MAINS",
         desc: "Pointez et levez votre index simplement pour déplacer le curseur à l'écran. Le système détecte votre squelette en temps réel.",
         img: ""
     },
     {
-        title: "INTERACTION", // Étape 2
+        title: "INTERACTION",
         desc: "Pour cliquer, maintenez votre curseur au-dessus d'un élément (bouton ou croix) pendant 2 secondes. La jauge circulaire confirmera l'action.",
         img: ""
     },
     {
-        title: "MANIPULATION", // Étape 3
-        desc: "Pincez le pouce et l'index sur l'entête d'une fenêtre pour la saisir (le curseur deviendra carré), puis déplacez votre main.",
+        title: "MANIPULATION AI",
+        desc: "Pincez le pouce et l'index pour saisir. Appuyez sur 'T' une fois le système lancé pour calibrer la reconnaissance de gestes avancée.",
         img: ""
     }
 ];
 
 let currentStep = 0;
 
-// Simulation du chargement initial
 function startLoadingSequence() {
     let progress = 0;
     const interval = setInterval(() => {
@@ -1531,25 +1575,19 @@ function showTutorial() {
 function updateTutorialContent() {
     const step = tutorialSteps[currentStep];
 
-    // Mise à jour des textes
     tutoTitle.textContent = step.title;
     tutoDesc.textContent = step.desc;
 
-    // --- AJOUT ICI : Mise à jour de l'image ---
-    // Si une image est définie dans l'étape, on l'affiche, sinon on remet le placeholder
     if (step.img && step.img !== "") {
         tutoImage.src = step.img;
     } else {
-        // Fallback si pas d'image définie pour les autres étapes
         tutoImage.src = "https://placehold.co/300x200/001420/00d4ff?text=VISUAL+DATA+MISSING";
     }
 
-    // Gestion des points (dots)
     dots.forEach((dot, index) => {
         dot.classList.toggle('active', index === currentStep);
     });
 
-    // Gestion des boutons
     if (currentStep === tutorialSteps.length - 1) {
         btnNext.classList.add('hidden');
         btnStart.classList.remove('hidden');
@@ -1559,9 +1597,8 @@ function updateTutorialContent() {
     }
 }
 
-// Fonction dédiée à l'initialisation de la caméra
 async function initializeCameraSystem() {
-    if (cameraInitialized) return; // Protection anti-doublon
+    if (cameraInitialized) return;
 
     try {
         const camera = new Camera(videoElement, {
@@ -1589,27 +1626,20 @@ btnNext.addEventListener('click', () => {
 });
 
 btnStart.addEventListener('click', async () => {
-    // Si l'utilisateur a sauté les étapes ou s'il y a eu un bug, on force l'init caméra ici
     if (!cameraInitialized) {
         initializeCameraSystem();
     }
 
-    // 1. Masquer l'intro
     introLayer.style.opacity = '0';
     setTimeout(() => {
         introLayer.style.display = 'none';
     }, 500);
 
-    // 2. Afficher la couche de transition glitch
     transitionLayer.classList.add('active');
     transitionLayer.classList.remove('fade-out');
 
-    // 3. Attendre la durée de transition (pendant ce temps la caméra tourne déjà en fond)
     setTimeout(() => {
-        // a. On lance le fondu CSS de sortie du glitch
         transitionLayer.classList.add('fade-out');
-
-        // b. On retire l'élément du DOM après l'animation
         setTimeout(() => {
             transitionLayer.classList.remove('active');
             transitionLayer.style.display = 'none';

@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>H.A.N.D.S. Interface</title>
+    <title>H.A.N.D.S. Interface (Hybrid AI)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
 
@@ -18,8 +20,8 @@
             overflow: hidden;
             background-color: #000000;
             background-image:
-                radial-gradient(circle, rgba(0, 212, 255, 0.1) 1px, transparent 1px),
-                radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
+                    radial-gradient(circle, rgba(0, 212, 255, 0.1) 1px, transparent 1px),
+                    radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
             background-size: 30px 30px, 100% 100%;
             background-position: 0 0, center;
         }
@@ -39,8 +41,8 @@
             height: 100vh;
             background-color: #000000;
             background-image:
-                radial-gradient(circle, rgba(0, 212, 255, 0.1) 1px, transparent 1px),
-                radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
+                    radial-gradient(circle, rgba(0, 212, 255, 0.1) 1px, transparent 1px),
+                    radial-gradient(ellipse at center, #0a1628 0%, #000000 100%);
             background-size: 30px 30px, 100% 100%;
             background-position: 0 0, center;
             z-index: 9999;
@@ -51,7 +53,7 @@
             transition: opacity 0.5s ease-in-out;
         }
 
-        /* --- TRANSITION GLITCH LAYER (NOUVEAU) --- */
+        /* --- TRANSITION GLITCH LAYER --- */
         #transition-layer {
             position: fixed;
             top: 0;
@@ -64,7 +66,6 @@
             justify-content: center;
             align-items: center;
             overflow: hidden;
-            /* Ajout de la transition d'opacité */
             opacity: 1;
             transition: opacity 0.8s ease-out;
         }
@@ -73,7 +74,6 @@
             display: flex;
         }
 
-        /* Nouvelle classe pour le fondu de sortie */
         #transition-layer.fade-out {
             opacity: 0;
             pointer-events: none;
@@ -161,6 +161,7 @@
             letter-spacing: 2px;
             animation: blink 0.2s infinite;
         }
+
         /* Loader Immersif */
         #immersive-loader {
             position: relative;
@@ -451,6 +452,42 @@
             inset 0 0 30px rgba(0, 212, 255, 0.1);
             text-shadow: 0 0 15px rgba(0, 212, 255, 1);
         }
+
+        /* --- TRAINING PANEL --- */
+        #training-panel {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 20, 30, 0.9);
+            border: 1px solid #00d4ff;
+            padding: 15px;
+            z-index: 200;
+            display: none; /* Masqué par défaut, toggle avec touche T */
+            color: #fff;
+            text-align: center;
+        }
+        #training-panel.visible {
+            display: block;
+        }
+        .training-btn {
+            background: #00d4ff;
+            color: #000;
+            border: none;
+            padding: 5px 10px;
+            margin: 0 5px;
+            cursor: pointer;
+            font-family: 'Orbitron';
+            font-weight: bold;
+        }
+        .training-btn:active {
+            background: #fff;
+        }
+        #training-status {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #aaa;
+        }
     </style>
 </head>
 <body>
@@ -504,11 +541,25 @@
 <div id="container">
     <video id="videoElement" autoplay playsinline></video>
     <canvas id="canvas"></canvas>
+
     <div id="info">
         <div>[ HANDS DETECTED: <span id="handCount">0</span> ]</div>
         <div>[ LEFT: <span id="leftHand">OFFLINE</span> ]</div>
         <div>[ RIGHT: <span id="rightHand">OFFLINE</span> ]</div>
+        <div>[ AI CONFIDENCE: <span id="aiConfidence">--</span>% ]</div>
+        <div>[ AI CLASS: <span id="aiClass">NONE</span> ]</div>
     </div>
+
+    <div id="training-panel">
+        <h3>AI TRAINING MODULE</h3>
+        <p style="font-size: 10px; margin-bottom: 10px;">Hold gesture and click to train</p>
+        <button class="training-btn" id="btn-train-neutral">Neutral (Open)</button>
+        <button class="training-btn" id="btn-train-fist">Fist (Grab)</button>
+        <button class="training-btn" id="btn-train-middle">Middle (Duck)</button>
+        <div id="training-status">No examples added</div>
+        <div style="margin-top:5px; font-size:9px; color:#00ff88;">Press 'S' to Save / 'L' to Load model</div>
+    </div>
+
     <div id="middleFingerAlert"></div>
 </div>
 
