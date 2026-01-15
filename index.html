@@ -3,11 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>H.A.N.D.S. Interface (Hybrid AI)</title>
+    <title>H.A.N.D.S. Hybrid AI + Metal</title>
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="android-chrome-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="android-chrome-512x512.png">
+    <link rel="manifest" href="site.webmanifest">
+
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Metal+Mania&display=swap');
 
         * {
             margin: 0;
@@ -303,7 +314,73 @@
             align-items: center;
             margin-top: 30px;
             flex-direction: column-reverse;
-            gap: 30px;
+            gap: 20px;
+        }
+
+        /* Epilepsy Switch Style */
+        .epilepsy-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid rgba(255, 0, 0, 0.3);
+            padding: 8px 15px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .epilepsy-control label {
+            color: #ffaaaa;
+            font-size: 10px;
+            letter-spacing: 1px;
+            cursor: pointer;
+        }
+        /* --- NOUVEAU STYLE CHECKBOX --- */
+        .epilepsy-control input {
+            /* 1. On retire le style natif (le carré blanc moche) */
+            appearance: none;
+            -webkit-appearance: none;
+
+            /* 2. On définit la taille */
+            width: 16px;
+            height: 16px;
+
+            /* 3. LE FOND NOIR (ta demande) */
+            background-color: #000000;
+
+            /* 4. On garde ta bordure rouge pour qu'elle reste visible */
+            border: 1px solid #ff0000;
+            border-radius: 2px;
+            cursor: pointer;
+
+            /* Pour centrer la future coche */
+            display: grid;
+            place-content: center;
+            transition: all 0.2s;
+        }
+
+        /* Quand c'est COCHÉ : le fond devient rouge */
+        .epilepsy-control input:checked {
+            background-color: #ff0000;
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.5); /* Petit effet néon en bonus */
+        }
+
+        /* Dessin de la petite coche (V) */
+        .epilepsy-control input::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            background-color: #000; /* La coche sera noire sur fond rouge */
+
+            /* Forme de "V" en CSS */
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+
+            transform: scale(0); /* Caché par défaut */
+            transition: 0.1s transform ease-in-out;
+        }
+
+        /* On affiche la coche quand l'input est checked */
+        .epilepsy-control input:checked::before {
+            transform: scale(1);
         }
 
         .step-indicators {
@@ -459,13 +536,14 @@
             top: 10px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(10, 20, 30, 0.9);
+            background: rgba(10, 20, 30, 0.95);
             border: 1px solid #00d4ff;
             padding: 15px;
             z-index: 200;
             display: none; /* Masqué par défaut, toggle avec touche T */
             color: #fff;
             text-align: center;
+            min-width: 300px;
         }
         #training-panel.visible {
             display: block;
@@ -479,15 +557,106 @@
             cursor: pointer;
             font-family: 'Orbitron';
             font-weight: bold;
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+        .training-btn:hover {
+            background: #fff;
         }
         .training-btn:active {
-            background: #fff;
+            background: #00ff88;
         }
         #training-status {
             margin-top: 10px;
             font-size: 12px;
             color: #aaa;
+            text-align: left;
+            padding-left: 10px;
         }
+        .debug-section {
+            margin-top: 15px;
+            border-top: 1px solid #333;
+            padding-top: 10px;
+        }
+        .debug-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 5px 0;
+            font-size: 12px;
+            color: #00ff88;
+        }
+        .debug-toggle input {
+            margin-left: 10px;
+            transform: scale(1.2);
+            accent-color: #00d4ff;
+        }
+
+        /* --- METAL LAYER --- */
+        #metal-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10000;
+            pointer-events: none;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            mix-blend-mode: hard-light;
+            animation: chaos-strobe 0.1s infinite;
+        }
+
+        #metal-layer.active {
+            display: flex;
+        }
+
+        /* Mode "Safe" pour épileptiques : Pas de flash, fond rouge fixe */
+        #metal-layer.static {
+            animation: none;
+            background: rgba(180, 0, 0, 0.6);
+            mix-blend-mode: normal; /* Plus lisible sans blend mode violent */
+        }
+
+        #metal-layer h1 {
+            font-family: 'Metal Mania', cursive;
+            font-size: 10rem;
+            color: #fff;
+            text-shadow: 5px 5px 0px #000;
+            transform: rotate(-10deg);
+            animation: shake 0.5s infinite;
+        }
+
+        /* En mode static, on garde le shake du texte pour le fun, ou on peut l'enlever aussi */
+        #metal-layer.static h1 {
+            color: #ffcccc;
+            text-shadow: 3px 3px 0px #550000;
+        }
+
+        @keyframes chaos-strobe {
+            0% { background: rgba(255, 0, 0, 0.3); }
+            25% { background: rgba(0, 0, 0, 0.8); }
+            50% { background: rgba(255, 255, 255, 0.4); }
+            75% { background: rgba(255, 0, 0, 0.6); }
+            100% { background: rgba(0, 0, 0, 0.5); }
+        }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+
     </style>
 </head>
 <body>
@@ -526,6 +695,12 @@
                 <span class="dot"></span>
                 <span class="dot"></span>
             </div>
+
+            <div id="intro-epilepsy-container" class="epilepsy-control">
+                <input type="checkbox" id="intro-epilepsy-check">
+                <label for="intro-epilepsy-check">I AM PHOTOSENSITIVE (DISABLE FLASHING)</label>
+            </div>
+
             <button id="btn-next" class="cyber-btn">NEXT STEP >></button>
             <button id="btn-start" class="cyber-btn hidden">INITIALIZE SYSTEM</button>
         </div>
@@ -536,6 +711,10 @@
     <div class="glitch-bg"></div>
     <div class="glitch-text" data-text="H.A.N.D.S">H.A.N.D.S</div>
     <div class="system-msg">ESTABLISHING NEURAL UPLINK...</div>
+</div>
+
+<div id="metal-layer">
+    <h1>METAL !!!</h1>
 </div>
 
 <div id="container">
@@ -551,13 +730,35 @@
     </div>
 
     <div id="training-panel">
-        <h3>AI TRAINING MODULE</h3>
-        <p style="font-size: 10px; margin-bottom: 10px;">Hold gesture and click to train</p>
-        <button class="training-btn" id="btn-train-neutral">Neutral (Open)</button>
+        <h3 style="color:#00d4ff; margin-bottom:10px;">AI TRAINING</h3>
+        <p style="font-size: 10px; margin-bottom: 10px; color:#aaa;">Hold gesture and click to train</p>
+
+        <button class="training-btn" id="btn-train-neutral">Neutral (Index/Open)</button>
         <button class="training-btn" id="btn-train-fist">Fist (Grab)</button>
         <button class="training-btn" id="btn-train-middle">Middle (Duck)</button>
+        <button class="training-btn" id="btn-train-metal" style="border-color:#ff0000; color:#ffaaaa;">Metal (Rock)</button>
+
         <div id="training-status">No examples added</div>
-        <div style="margin-top:5px; font-size:9px; color:#00ff88;">Press 'S' to Save / 'L' to Load model</div>
+
+        <div class="debug-section">
+            <h4 style="font-size:12px; margin-bottom:5px;">DEBUG TRIGGERS</h4>
+            <div class="debug-toggle">
+                <label for="debug-duck">Force DUCK YOU</label>
+                <input type="checkbox" id="debug-duck">
+            </div>
+            <div class="debug-toggle">
+                <label for="debug-metal" style="color:#ff5555;">Force METAL MODE</label>
+                <input type="checkbox" id="debug-metal">
+            </div>
+            <div class="debug-toggle">
+                <label for="debug-epilepsy" style="color:#ffaaaa;">Force SAFE MODE (No Flash)</label>
+                <input type="checkbox" id="debug-epilepsy">
+            </div>
+        </div>
+
+        <div style="margin-top:10px; font-size:9px; color:#00ff88; border-top:1px solid #333; padding-top:5px;">
+            Press 'S' to Save / 'L' to Load
+        </div>
     </div>
 
     <div id="middleFingerAlert"></div>

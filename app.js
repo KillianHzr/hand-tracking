@@ -7,12 +7,16 @@ const leftHandElement = document.getElementById('leftHand');
 const rightHandElement = document.getElementById('rightHand');
 const aiConfidenceElement = document.getElementById('aiConfidence');
 const aiClassElement = document.getElementById('aiClass');
+const metalLayer = document.getElementById('metal-layer');
 
 // --- KNN CLASSIFIER SETUP ---
 const classifier = knnClassifier.create();
 let net;
 // Indicateur pour savoir si on a assez de données pour prédire
 let isModelTrained = false;
+
+// --- EPILEPSY SAFETY STATE ---
+let isEpilepticSafe = false;
 
 // --- CONFIGURATION TRANSITION ---
 const TRANSITION_DURATION = 3000;
@@ -199,7 +203,6 @@ hands_detector.setOptions({
 });
 
 // --- LOGIQUE HYBRIDE : GÉOMÉTRIE + KNN ---
-// Nous gardons une référence globale aux landmarks pour l'entraînement
 let currentLandmarksForTraining = null;
 
 hands_detector.onResults(async (results) => {
@@ -208,17 +211,26 @@ hands_detector.onResults(async (results) => {
 
     hands.left = null;
     hands.right = null;
-    currentLandmarksForTraining = null; // Reset
+    currentLandmarksForTraining = null;
 
     // --- KNN PREDICTION LOOP ---
-    // On ne prédit que s'il y a des mains et que le modèle est entraîné
     let aiGestureLabel = "Neutral";
 
+    // Check Debug Switches (Debug overrides everything)
+    const debugDuck = document.getElementById('debug-duck').checked;
+    const debugMetal = document.getElementById('debug-metal').checked;
+    // Check Epilepsy Switch (From debug panel, or synced global)
+    // On met à jour l'état global depuis le debug switch si on veut le changer en live
+    const debugEpilepsy = document.getElementById('debug-epilepsy');
+    if(debugEpilepsy) {
+        // Simple sync: si le debug switch change, on met à jour la variable
+        // (L'event listener gère le sens inverse)
+    }
+
     if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-        currentLandmarksForTraining = results.multiHandLandmarks[0]; // On prend la première main pour l'entraînement
+        currentLandmarksForTraining = results.multiHandLandmarks[0];
 
         if (isModelTrained) {
-            // Conversion des landmarks (21 points x,y,z) en tenseur pour le KNN
             const landmarks = results.multiHandLandmarks[0];
             const tensorInput = flatLandmarksToTensor(landmarks);
 
@@ -234,10 +246,30 @@ hands_detector.onResults(async (results) => {
             }
         }
     } else {
+        // Même si pas de main, le debug peut être actif
         aiClassElement.textContent = "NONE";
         aiConfidenceElement.textContent = "--";
     }
 
+    // --- GESTION DES EFFETS GLOBAUX (Metal / Duck) ---
+    // On active si l'IA le détecte OU si le debug est coché
+    const isMetalActive = (aiGestureLabel === "Metal" || debugMetal);
+    const isDuckActive = (aiGestureLabel === "Middle" || debugDuck);
+
+    // Effet METAL
+    if (isMetalActive) {
+        metalLayer.classList.add('active');
+        // Gestion Mode Épileptique
+        if (isEpilepticSafe) {
+            metalLayer.classList.add('static');
+        } else {
+            metalLayer.classList.remove('static');
+        }
+    } else {
+        metalLayer.classList.remove('active');
+    }
+
+    // Effet DUCK (On délègue l'affichage à updateMiddleFingerAlert plus bas)
 
     if (results.multiHandLandmarks && results.multiHandedness) {
         handCountElement.textContent = results.multiHandLandmarks.length;
@@ -245,13 +277,12 @@ hands_detector.onResults(async (results) => {
         for (let i = 0; i < results.multiHandLandmarks.length; i++) {
             const landmarks = results.multiHandLandmarks[i];
             const handedness = results.multiHandedness[i];
-            const isLeft = handedness.label === 'Right'; // Mirror effect
+            const isLeft = handedness.label === 'Right';
 
             const wrist = landmarks[0];
             const middleBase = landmarks[9];
             const palmX = (wrist.x + middleBase.x) / 2;
             const palmY = (wrist.y + middleBase.y) / 2;
-            // Coordonnées pour l'interface (Géométrie)
             const x = canvas.width - (palmX * canvas.width);
             const y = palmY * canvas.height;
 
@@ -265,32 +296,28 @@ hands_detector.onResults(async (results) => {
 
             // --- FUSION DES DÉCISIONS (HYBRIDE) ---
 
-            // 1. Détection Géométrique (Baseline)
             const geomFist = detectFist(landmarks);
             const geomMiddle = detectMiddleFinger(landmarks);
             const geomPinch = detectPinch(landmarks);
-
-            // 2. Fusion avec l'IA
-            // Si le modèle est entraîné, l'IA a la priorité pour les états globaux (Fist/Middle)
-            // Mais on garde la géométrie pour le pincement précis (Interaction UI fine)
 
             let isFist = geomFist;
             let isMiddleFinger = geomMiddle;
             let isPinching = geomPinch;
 
             if (isModelTrained) {
-                // L'IA remplace la logique géométrique stricte pour le geste "Duck You"
                 if (aiGestureLabel === "Middle") {
                     isMiddleFinger = true;
                 } else if (aiGestureLabel === "Neutral" || aiGestureLabel === "Fist") {
-                    isMiddleFinger = false; // Réduit les faux positifs géométriques
+                    isMiddleFinger = false;
                 }
 
-                // L'IA aide le "Grab" global (Fist), mais on garde le Pinch géométrique pour la précision
                 if (aiGestureLabel === "Fist") {
-                    isPinching = true; // Le poing fermé active le drag
+                    isPinching = true;
                 }
             }
+
+            // Force Middle Finger if Debug is ON
+            if (debugDuck) isMiddleFinger = true;
 
             const handSide = isLeft ? 'left' : 'right';
             const pinchX = indexX;
@@ -303,7 +330,6 @@ hands_detector.onResults(async (results) => {
 
             if (!isPinching) {
                 const isIndexPointing = detectIndexPointing(landmarks);
-                // On peut être plus relax sur l'index pointing si on n'est pas en Fist/Middle
                 if (isIndexPointing || (!isFist && !isMiddleFinger)) {
                     for (let i = 0; i < closeButtons.length; i++) {
                         if (isPointInCloseButton(indexX, indexY, i)) {
@@ -370,8 +396,10 @@ hands_detector.onResults(async (results) => {
             ? `ACTIVE [${Math.round(hands.right.x)}, ${Math.round(hands.right.y)}]`
             : 'OFFLINE';
 
-        updateMiddleFingerAlert();
+        updateMiddleFingerAlert(isDuckActive);
     } else {
+        updateMiddleFingerAlert(isDuckActive);
+
         handCountElement.textContent = '0';
         leftHandElement.textContent = 'OFFLINE';
         rightHandElement.textContent = 'OFFLINE';
@@ -380,33 +408,46 @@ hands_detector.onResults(async (results) => {
         hoverState.left.progress = 0;
         hoverState.right.hovering = false;
         hoverState.right.progress = 0;
-
-        updateMiddleFingerAlert();
     }
 
     handleMouseInteraction();
 });
 
-// Helper: Transforme les landmarks Mediapipe en tenseur utilisable par le KNN
 function flatLandmarksToTensor(landmarks) {
-    // On extrait juste les coordonnées x,y,z de chaque point (21 points)
     const values = [];
     for(let lm of landmarks){
         values.push(lm.x, lm.y, lm.z);
     }
-    // Forme [21 * 3] -> [63]
     return tf.tensor(values);
 }
 
 // --- TRAINING UI LOGIC ---
 const trainingPanel = document.getElementById('training-panel');
-let exampleCounts = { Neutral: 0, Fist: 0, Middle: 0 };
+let exampleCounts = { Neutral: 0, Fist: 0, Middle: 0, Metal: 0 };
+
+// Setup Epilepsy Toggles logic
+const introEpilepsyCheck = document.getElementById('intro-epilepsy-check');
+const debugEpilepsyCheck = document.getElementById('debug-epilepsy');
+
+function setEpilepsySafe(value) {
+    isEpilepticSafe = value;
+    // Sync both checkboxes
+    if(introEpilepsyCheck) introEpilepsyCheck.checked = value;
+    if(debugEpilepsyCheck) debugEpilepsyCheck.checked = value;
+}
+
+if(introEpilepsyCheck) {
+    introEpilepsyCheck.addEventListener('change', (e) => setEpilepsySafe(e.target.checked));
+}
+if(debugEpilepsyCheck) {
+    debugEpilepsyCheck.addEventListener('change', (e) => setEpilepsySafe(e.target.checked));
+}
+
 
 document.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 't') {
         trainingPanel.classList.toggle('visible');
     }
-    // Save / Load shortcuts
     if (e.key.toLowerCase() === 's') saveModel();
     if (e.key.toLowerCase() === 'l') loadModel();
 });
@@ -417,7 +458,7 @@ function addExample(label) {
         classifier.addExample(tensor, label);
         exampleCounts[label]++;
         updateTrainingStatus();
-        isModelTrained = true; // On considère qu'on peut commencer à prédire
+        isModelTrained = true;
     } else {
         alert("Aucune main détectée pour l'entraînement !");
     }
@@ -426,29 +467,28 @@ function addExample(label) {
 function updateTrainingStatus() {
     const statusDiv = document.getElementById('training-status');
     statusDiv.innerHTML = `
-        Neutral: ${exampleCounts.Neutral} <br>
-        Fist: ${exampleCounts.Fist} <br>
-        Middle: ${exampleCounts.Middle}
+        <div style="display:flex; justify-content:space-between;"><span>Neutral:</span> <span>${exampleCounts.Neutral}</span></div>
+        <div style="display:flex; justify-content:space-between;"><span>Fist:</span> <span>${exampleCounts.Fist}</span></div>
+        <div style="display:flex; justify-content:space-between;"><span>Middle:</span> <span>${exampleCounts.Middle}</span></div>
+        <div style="display:flex; justify-content:space-between; color:#ffaaaa;"><span>Metal:</span> <span>${exampleCounts.Metal}</span></div>
     `;
 }
 
 document.getElementById('btn-train-neutral').addEventListener('click', () => addExample('Neutral'));
 document.getElementById('btn-train-fist').addEventListener('click', () => addExample('Fist'));
 document.getElementById('btn-train-middle').addEventListener('click', () => addExample('Middle'));
+document.getElementById('btn-train-metal').addEventListener('click', () => addExample('Metal'));
 
 async function saveModel() {
-    // Note: knnClassifier ne supporte pas l'export direct JSON simplement.
-    // Pour un prototype simple, on ne persiste pas ici, ou on devrait serializer le dataset.
-    // Pour l'instant, c'est du live-training par session.
-    alert("Fonctionnalité de sauvegarde non implémentée dans cette version simplifiée (nécessite sérialisation des tenseurs). L'entraînement est pour la session actuelle.");
+    alert("Save not implemented in prototype.");
 }
 
 async function loadModel() {
-    alert("Fonctionnalité de chargement non implémentée.");
+    alert("Load not implemented in prototype.");
 }
 
 
-// --- RESTE DU CODE EXISTANT (RENDU GRAPHIQUE) ---
+// --- RESTE DU CODE EXISTANT ---
 
 function handleMouseInteraction() {
     let isOverCloseButton = false;
@@ -578,12 +618,12 @@ function updateMouseHoverState(isHovering, buttonIndex, isCloseButton) {
     }
 }
 
-function updateMiddleFingerAlert() {
+function updateMiddleFingerAlert(forceDebug = false) {
     const leftMiddle = hands.left?.isMiddleFinger || false;
     const rightMiddle = hands.right?.isMiddleFinger || false;
     const alertElement = document.getElementById('middleFingerAlert');
 
-    if (leftMiddle || rightMiddle) {
+    if (leftMiddle || rightMiddle || forceDebug) {
         alertElement.textContent = "[ DUCK YOU ]";
         alertElement.style.display = 'block';
     } else {
