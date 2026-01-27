@@ -1324,21 +1324,45 @@ function detectMiddleFinger(landmarks) {
 }
 
 function detectMetal(landmarks) {
+    const wrist = landmarks[0];
+    
+    // Fonction utilitaire pour la distance euclidienne 3D
+    const getDist = (p1, p2) => {
+        return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2) + Math.pow(p1.z - p2.z, 2));
+    };
+
+    // Pointes
     const indexTip = landmarks[8];
-    const indexBase = landmarks[5];
     const middleTip = landmarks[12];
-    const middleBase = landmarks[9];
     const ringTip = landmarks[16];
-    const ringBase = landmarks[13];
     const pinkyTip = landmarks[20];
+    
+    // Articulations intermédiaires (PIP)
+    const indexPip = landmarks[6];
+    const pinkyPip = landmarks[18];
+    
+    // Bases des doigts (MCP)
+    const indexBase = landmarks[5];
+    const middleBase = landmarks[9];
+    const ringBase = landmarks[13];
     const pinkyBase = landmarks[17];
 
-    const indexExtended = (indexBase.y - indexTip.y) > 0.05;
-    const middleClosed = (middleBase.y - middleTip.y) < 0.05;
-    const ringClosed = (ringBase.y - ringTip.y) < 0.05;
-    const pinkyExtended = (pinkyBase.y - pinkyTip.y) > 0.05;
+    // 1. STRICTEMENT TENDUS : La pointe doit être nettement plus loin du poignet que l'articulation du milieu
+    // On utilise un ratio de 1.2 pour s'assurer que le doigt est bien droit
+    const isIndexStraight = getDist(indexTip, wrist) > getDist(indexPip, wrist) * 1.15;
+    const isPinkyStraight = getDist(pinkyTip, wrist) > getDist(pinkyPip, wrist) * 1.15;
 
-    return indexExtended && middleClosed && ringClosed && pinkyExtended;
+    // 2. STRICTEMENT PLIÉS : La pointe doit être plus proche du poignet que la base du doigt
+    const isMiddleClosed = getDist(middleTip, wrist) < getDist(middleBase, wrist);
+    const isRingClosed = getDist(ringTip, wrist) < getDist(ringBase, wrist);
+    
+    // 3. ÉCARTEMENT : L'index et le petit doigt doivent être bien séparés (forme de V)
+    const isSpread = getDist(indexTip, pinkyTip) > getDist(indexBase, pinkyBase) * 1.3;
+
+    // 4. ALIGNEMENT (Optionnel mais aide) : L'index et le petit doigt ne doivent pas être pliés vers la paume
+    // (Déjà couvert par le ratio de distance au poignet)
+
+    return isIndexStraight && isPinkyStraight && isMiddleClosed && isRingClosed && isSpread;
 }
 
 function drawIndexCircle(x, y, color, hoverState, isHoveringHeader = false) {
