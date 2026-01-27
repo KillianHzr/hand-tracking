@@ -1578,7 +1578,7 @@ const tutorialSteps = [
     },
     {
         title: "MANIPULATION AI",
-        desc: "Pincez le pouce et l'index pour saisir. Appuyez sur 'T' une fois le système lancé pour calibrer la reconnaissance de gestes avancée.",
+        desc: "Pincez le pouce et l'index pour saisir les fenêtres et les déplacer. Votre interface neuronale est désormais prête pour l'initialisation.",
         img: ""
     }
 ];
