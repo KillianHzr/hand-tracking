@@ -216,16 +216,9 @@ hands_detector.onResults(async (results) => {
     // --- KNN PREDICTION LOOP ---
     let aiGestureLabel = "Neutral";
 
-    // Check Debug Switches (Debug overrides everything)
-    const debugDuck = document.getElementById('debug-duck').checked;
-    const debugMetal = document.getElementById('debug-metal').checked;
-    // Check Epilepsy Switch (From debug panel, or synced global)
-    // On met à jour l'état global depuis le debug switch si on veut le changer en live
-    const debugEpilepsy = document.getElementById('debug-epilepsy');
-    if(debugEpilepsy) {
-        // Simple sync: si le debug switch change, on met à jour la variable
-        // (L'event listener gère le sens inverse)
-    }
+    // Check Debug Switches (Removed UI, keeping logic for consistency)
+    const debugDuck = false;
+    const debugMetal = false;
 
     if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
         currentLandmarksForTraining = results.multiHandLandmarks[0];
@@ -251,9 +244,20 @@ hands_detector.onResults(async (results) => {
         aiConfidenceElement.textContent = "--";
     }
 
+    // --- DETECTION GEOMETRIQUE GLOBALE ---
+    let isGeomMetal = false;
+    if (results.multiHandLandmarks) {
+        for (const landmarks of results.multiHandLandmarks) {
+            if (detectMetal(landmarks)) {
+                isGeomMetal = true;
+                break;
+            }
+        }
+    }
+
     // --- GESTION DES EFFETS GLOBAUX (Metal / Duck) ---
-    // On active si l'IA le détecte OU si le debug est coché
-    const isMetalActive = (aiGestureLabel === "Metal" || debugMetal);
+    // On active si l'IA le détecte OU si le debug est coché OU si la géométrie le détecte
+    const isMetalActive = (aiGestureLabel === "Metal" || debugMetal || isGeomMetal);
     const isDuckActive = (aiGestureLabel === "Middle" || debugDuck);
 
     // Effet METAL
@@ -421,70 +425,21 @@ function flatLandmarksToTensor(landmarks) {
     return tf.tensor(values);
 }
 
-// --- TRAINING UI LOGIC ---
-const trainingPanel = document.getElementById('training-panel');
-let exampleCounts = { Neutral: 0, Fist: 0, Middle: 0, Metal: 0 };
+// --- TRAINING UI LOGIC REMOVED ---
+const debugDuck = { checked: false };
+const debugMetal = { checked: false };
 
 // Setup Epilepsy Toggles logic
 const introEpilepsyCheck = document.getElementById('intro-epilepsy-check');
-const debugEpilepsyCheck = document.getElementById('debug-epilepsy');
 
 function setEpilepsySafe(value) {
     isEpilepticSafe = value;
-    // Sync both checkboxes
+    // Sync checkboxes
     if(introEpilepsyCheck) introEpilepsyCheck.checked = value;
-    if(debugEpilepsyCheck) debugEpilepsyCheck.checked = value;
 }
 
 if(introEpilepsyCheck) {
     introEpilepsyCheck.addEventListener('change', (e) => setEpilepsySafe(e.target.checked));
-}
-if(debugEpilepsyCheck) {
-    debugEpilepsyCheck.addEventListener('change', (e) => setEpilepsySafe(e.target.checked));
-}
-
-
-document.addEventListener('keydown', (e) => {
-    if (e.key.toLowerCase() === 't') {
-        trainingPanel.classList.toggle('visible');
-    }
-    if (e.key.toLowerCase() === 's') saveModel();
-    if (e.key.toLowerCase() === 'l') loadModel();
-});
-
-function addExample(label) {
-    if (currentLandmarksForTraining) {
-        const tensor = flatLandmarksToTensor(currentLandmarksForTraining);
-        classifier.addExample(tensor, label);
-        exampleCounts[label]++;
-        updateTrainingStatus();
-        isModelTrained = true;
-    } else {
-        alert("Aucune main détectée pour l'entraînement !");
-    }
-}
-
-function updateTrainingStatus() {
-    const statusDiv = document.getElementById('training-status');
-    statusDiv.innerHTML = `
-        <div style="display:flex; justify-content:space-between;"><span>Neutral:</span> <span>${exampleCounts.Neutral}</span></div>
-        <div style="display:flex; justify-content:space-between;"><span>Fist:</span> <span>${exampleCounts.Fist}</span></div>
-        <div style="display:flex; justify-content:space-between;"><span>Middle:</span> <span>${exampleCounts.Middle}</span></div>
-        <div style="display:flex; justify-content:space-between; color:#ffaaaa;"><span>Metal:</span> <span>${exampleCounts.Metal}</span></div>
-    `;
-}
-
-document.getElementById('btn-train-neutral').addEventListener('click', () => addExample('Neutral'));
-document.getElementById('btn-train-fist').addEventListener('click', () => addExample('Fist'));
-document.getElementById('btn-train-middle').addEventListener('click', () => addExample('Middle'));
-document.getElementById('btn-train-metal').addEventListener('click', () => addExample('Metal'));
-
-async function saveModel() {
-    alert("Save not implemented in prototype.");
-}
-
-async function loadModel() {
-    alert("Load not implemented in prototype.");
 }
 
 
@@ -1366,6 +1321,24 @@ function detectMiddleFinger(landmarks) {
     const ringClosed = (landmarks[13].y - landmarks[16].y) < 0.05;
     const pinkyClosed = (landmarks[17].y - landmarks[20].y) < 0.05;
     return middleExtended && indexClosed && ringClosed && pinkyClosed;
+}
+
+function detectMetal(landmarks) {
+    const indexTip = landmarks[8];
+    const indexBase = landmarks[5];
+    const middleTip = landmarks[12];
+    const middleBase = landmarks[9];
+    const ringTip = landmarks[16];
+    const ringBase = landmarks[13];
+    const pinkyTip = landmarks[20];
+    const pinkyBase = landmarks[17];
+
+    const indexExtended = (indexBase.y - indexTip.y) > 0.05;
+    const middleClosed = (middleBase.y - middleTip.y) < 0.05;
+    const ringClosed = (ringBase.y - ringTip.y) < 0.05;
+    const pinkyExtended = (pinkyBase.y - pinkyTip.y) > 0.05;
+
+    return indexExtended && middleClosed && ringClosed && pinkyExtended;
 }
 
 function drawIndexCircle(x, y, color, hoverState, isHoveringHeader = false) {
