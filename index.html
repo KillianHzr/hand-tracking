@@ -412,10 +412,16 @@
             box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
         }
 
-        .cyber-btn:hover {
-            background: rgba(0, 212, 255, 0.1);
-            box-shadow: 0 0 20px rgba(0, 212, 255, 0.6);
-            text-shadow: 0 0 5px #00d4ff;
+        .cyber-btn:disabled {
+            color: rgba(0, 212, 255, 0.3);
+            border-color: rgba(0, 212, 255, 0.3);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .cyber-btn:disabled:hover {
+            background: transparent;
+            text-shadow: none;
         }
 
         .hidden { display: none !important; }

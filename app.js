@@ -1631,6 +1631,13 @@ function updateTutorialContent() {
     } else {
         btnNext.classList.remove('hidden');
         btnStart.classList.add('hidden');
+        
+        // Disable btnNext on first step if camera not initialized
+        if (currentStep === 0) {
+            btnNext.disabled = !cameraInitialized;
+        } else {
+            btnNext.disabled = false;
+        }
     }
 }
 
@@ -1649,6 +1656,11 @@ async function initializeCameraSystem() {
         await camera.start();
         cameraInitialized = true;
         console.log('H.A.N.D.S. Vision Systems Pre-loaded');
+        
+        // Enable next button if we are on the first step
+        if (currentStep === 0) {
+            btnNext.disabled = false;
+        }
     } catch (error) {
         console.error('Camera Access Denied', error);
         alert("Erreur critique : L'accès caméra est requis. Veuillez recharger la page et autoriser l'accès.");
@@ -1656,6 +1668,8 @@ async function initializeCameraSystem() {
 }
 
 btnNext.addEventListener('click', () => {
+    if (!cameraInitialized && currentStep === 0) return;
+    
     if (currentStep < tutorialSteps.length - 1) {
         currentStep++;
         updateTutorialContent();
