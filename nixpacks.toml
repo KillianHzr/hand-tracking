@@ -1,0 +1,2 @@
+# The site at the root is already built: serve it as static files, do not run Node.
+providers = ["staticfile"]
