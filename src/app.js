@@ -56,7 +56,7 @@ const E = {}, A = V(), COUDE = V();
 function placer(m, dt, t) {
   const i = m.cote === 'gauche' ? 0 : 1, neuve = !E[m.cote], e = E[m.cote] ||= { i, id: m.id, cote: m.cote, P: Array.from({ length: 21 }, V), E: Array.from({ length: 21 }, () => ({ x: 0, y: 0 })), vie: 0, force: 0, cadran: 0, eventail: 0, serre: 0, o: V(), pose: '' };
   const cad = m.simulee ? aspect : cam.cadre, k = m.simulee || aspect < cad ? 1 : aspect / cad, h = S.haut(ZM); // l'image de la webcam remplit l'écran : la main et sa lumière tombent au même endroit
-  m.pts.forEach((p, n) => { const x = (p.x - cad / 2) * k, y = (p.y - .5) * k; e.P[n].set(x * h, y * h, ZM + p.z * k * h * (m.simulee ? -1 : 1)); e.E[n].x = x / aspect + .5; e.E[n].y = y + .5 });
+  m.pts.forEach((p, n) => { const x = (p.x - cad / 2) * k, y = (p.y - .5) * k; e.P[n].set(x * h, y * h, ZM + p.z * k * h); e.E[n].x = x / aspect + .5; e.E[n].y = y + .5 });
   e.simulee = !!m.simulee; e.L = m.L * k * h; e.Le = m.L * k; e.L0 = m.L; e.ouv = m.ouv; e.angle = m.angle; e.hors = m.pts.filter(p => p.x < 0 || p.x > cad || p.y < 0 || p.y > 1).length; if (m.pose !== e.pose) { e.pose = m.pose; e.tPose = t; if (!neuve && t - (M.tOnde || -9) > .8) onde(e) }
   const pince = e.pose === 'pince', poing = e.pose === 'poing'; e.poing = poing; e.vie = Math.min(1, e.vie + dt * 2.2); e.force = vers(e.force, pince ? 1 : 0, 18, dt); e.cadran = vers(e.cadran, e.pose === 'ouverte' ? 1 : 0, 9, dt); e.eventail = vers(e.eventail, e.pose === 'ouverte' ? 1 : 0, 9, dt); e.serre = vers(e.serre, pince || poing ? 1 : 0, 14, dt);
   const a = ancre(e.E, 0); e.x = a.x; e.y = a.y; e.o.copy(e.P[4]).add(e.P[8]).multiplyScalar(.5); if (poing) e.o.copy(e.P[9]); { const haut = e.E[9].y + e.Le * 2.1; e.place = vers(e.place ?? 1, haut < .93 ? 1 : 0, 10, dt) } // le cadran n'apparaît que s'il tient dans l'écran
@@ -64,7 +64,7 @@ function placer(m, dt, t) {
   // pincer tourne le moteur, où que soit la main : elle n'attrape plus les fenêtres, qui avalaient le geste
   if (pince && !e.moteur) { e.ax = e.x; e.ay = e.y; e.aa = m.angle; M.om.set(0, 0, 0) } e.moteur = pince; if (neuve) onde(e);
 }
-function partir(c) { const e = E[c]; if (!e) return; delete E[c]; S.U.uPince.value[e.i].w = 0; if (e.simulee) cacher(); S.masque(e.i, null) }
+function partir(c) { const e = E[c]; if (!e) return; delete E[c]; if (e.simulee) cacher(); S.masque(e.i, null) }
 // la main en volume : elle ne sert qu'à montrer un geste
 function chair(e, y) { const H = S.mains[1]; if (!H) return; H.groupe.visible = y > -.3; H.poser(e.P); H.bras.poser(COUDE.set(.1, -1, .16).normalize(), 6); A.subVectors(e.P[0], e.P[9]).normalize(); S.coupe[2].set(e.P[0].x, e.P[0].y, e.P[0].z, e.L); S.coupe[3].set(A.x, A.y, A.z, 0) }
 const cacher = () => { if (S.mains[1]) S.mains[1].groupe.visible = false; S.coupe[2].w = 0 };
@@ -93,7 +93,7 @@ const PARTITION = {
 };
 function demontrer(dt, t) { // rend la main de l'arrivée, celle qui commande ; celle du tuto n'est qu'une image
   const cle = !filme() ? 'accueil' : mode === 'tuto' && !tuto.bien ? tuto.etape + (tuto.conseil ? '!' : '') : ''; if (cle !== cleDemo) { cleDemo = cle; demo = null; if (E.droite?.simulee) partir('droite'); cacher(); if (cle) { base.x = cle === 'accueil' ? G().x + .1 : coin().x; const taille = cle === 'accueil' ? portrait ? .1 : petit ? .14 : .155 : coin().taille; demo = { taille, j: jouer(PARTITION[cle.replace('!', '')](), { boucle: true, cadre: () => ({ aspect, taille }) }), pose: '' } } }
-  if (!demo) return null; const e = demo.j.avancer(dt), pts = points(e, t, { aspect, taille: demo.taille }); if (cle !== 'accueil') { const h = S.haut(ZM), f = demo.e ||= { P: Array.from({ length: 21 }, V), L: demo.taille * h }; pts.forEach((p, n) => f.P[n].set((p.x - aspect / 2) * h, (p.y - .5) * h, ZM - p.z * h)); chair(f, e.y); return null }
+  if (!demo) return null; const e = demo.j.avancer(dt), pts = points(e, t, { aspect, taille: demo.taille }); if (cle !== 'accueil') { const h = S.haut(ZM), f = demo.e ||= { P: Array.from({ length: 21 }, V), L: demo.taille * h }; pts.forEach((p, n) => f.P[n].set((p.x - aspect / 2) * h, (p.y - .5) * h, ZM + p.z * h)); chair(f, e.y); return null }
   if (e.y < -.3) { cacher(); return null } const l = lire(pts, demo.pose); demo.pose = l.pose; return { cote: 'droite', pts, simulee: true, y: e.y, ...l };
 }
 
@@ -168,7 +168,8 @@ function image(now) {
   nImg++; const r = performance.now(); if (r - tImg > 700) { ips = Math.round(nImg * 1000 / (r - tImg)); nImg = 0; tImg = r } if (!manuel) { lent += ((brut > .026 ? 1 : 0) - lent) * .015; if (lent > .6 && densite > 1) { densite = 1; lent = 0; S.cadrer(innerWidth, innerHeight, Math.min(devicePixelRatio, 1)) } }
   S.autour.vider(); S.devant.vider(); S.centre.x = vers(S.centre.x, but.x, 4, dt); S.centre.y = vers(S.centre.y, but.y, 4, dt); S.base = vers(S.base, but.base, 4, dt);
   const d = demontrer(reel, t), vues = filme() ? suivi.presentes(maintenant()).filter(s => s.pose) : d ? [d] : []; for (const c of ['gauche', 'droite']) if (E[c] && !vues.some(m => m.cote === c && m.id === E[c].id && !!m.simulee === E[c].simulee)) partir(c); vues.forEach(m => placer(m, dt, t)); const la = Object.values(E); commander(la, dt, t);
-  M.rev = calme ? 30 : Math.min(16, M.rev + dt * (3.4 + M.rev * 2.6)); S.U.uRev.value.set(M.d.x, M.d.y, M.d.z, M.rev);
+  M.rev = calme ? 30 : Math.min(16, M.rev + dt * (3.4 + M.rev * 2.6)); S.U.uRev.value.set(M.d.x, M.d.y, M.d.z, M.rev); S.U.uVeille.value = vers(S.U.uVeille.value, 1, 3, dt); // une fois allumé, le moteur le reste : l'onde s'ajoute, elle n'éteint plus rien
+  S.U.uPince.value.forEach((p, i) => { if (!la.some(e => e.i === i)) p.w = vers(p.w, 0, 10, dt) });
   // le moteur, amorti
   const w = 11; M.vit += ((M.but - M.ecart) * w * w - 2 * w * .92 * M.vit) * dt; M.ecart = borne(M.ecart + M.vit * dt, 0, 1.04); M.zoom = vers(M.zoom, M.butZoom, 9, dt); M.tours = vers(M.tours, M.metal >= 0 ? 110 : M.tourne ? 60 : 8, M.tourne ? 1.6 : 1.1, dt); M.angle += M.tours * 2 * Math.PI / 60 * dt; M.travers = vers(M.travers, M.voit ? 1 : 0, 5, dt);
   // les cornes, tenues un quart de seconde
@@ -183,7 +184,7 @@ function image(now) {
   for (const ty of S.moteur.types) { const x = M.travers, g = (ty.dedans ? 1 + .5 * x : 1 - .93 * x) * (1 - .6 * M.montre * (1 - ty.vise)); ty.fond.visible = ty.dedans || x < .4; for (let k = 0; k < ty.n; k++) { let feu = 0; if (M.tours > 14 && (ty.nom === 'cylindre' || ty.nom === 'culasse' || ty.nom === 'piston')) { const ph = T.MathUtils.euclideanModulo(M.angle + k * 2 * Math.PI / 9 + (k % 2) * 2 * Math.PI, 4 * Math.PI); feu = Math.min(1, ph / .35) * Math.exp(-ph * 1.1) * borne((M.tours - 14) / 40, 0, 1) } ty.aE.setXYZW(k, g * (1 + feu * .9), ty.vise * (ty === M.vise && k !== M.quel ? .6 : 1.15) + feu * .22, feu * .55, 1 + 6 * x) } }
   // les axes de l'éclaté : chaque pièce garde un fil vers sa place
   if (M.ecart > .06) { const f = Math.min(1, M.ecart * 1.4) * .34 * (1 - .6 * S.U.uMetal.value), m = S.U.uMoteur.value; const b = S.moteur.par; H.set(0, 0, -.5 + b.echappement.ax * M.ecart).applyMatrix4(m); K.set(0, 0, .95 + b.moyeu.ax * b.moyeu.e).applyMatrix4(m); S.autour.ligne(H, K, 1, f); for (let k = 0; k < 9; k++) { const a = -k * S.moteur.PAS, r1 = .95 + 1.02 * b.bougie.e; H.set(-Math.sin(a) * .62, Math.cos(a) * .62, 0).applyMatrix4(m); K.set(-Math.sin(a) * r1, Math.cos(a) * r1, 0).applyMatrix4(m); S.autour.ligne(H, K, 1, f) } }
-  la.forEach(e => { dessinerReperes(S, e, e.i); if (e.moteur && e.force > .1) dessinerLien(S, e.o, S.corps, e.force * .9, t); S.U.uPince.value[e.i].set(e.o.x, e.o.y, e.o.z, Math.max(e.force, e.poing ? .8 : 0) * 1.6) }); if (la.length === 2) dessinerRegle(S, la[0].o, la[1].o, (la[0].L + la[1].L) / 2, Math.min(la[0].vie, la[1].vie));
+  la.forEach(e => { dessinerReperes(S, e, e.i); if (e.moteur && e.force > .1) dessinerLien(S, e.o, S.corps, e.force * .9, t); S.U.uPince.value[e.i].set(e.o.x, e.o.y, e.o.z, Math.max(e.force, .8 * e.serre) * 1.6) }); if (la.length === 2) dessinerRegle(S, la[0].o, la[1].o, (la[0].L + la[1].L) / 2, Math.min(la[0].vie, la[1].vie));
   F.pas(dt, regard); etiquettes(dt, la); guider(la, reel); lireTout(la, dt, t);
   S.web = vers(S.web, filme() ? 1 : 0, 3, dt); if (S.web < .002) S.web = 0; if (S.web) { const a = cam.cadre; S.cadre.set(aspect > a ? 1 : aspect / a, aspect > a ? a / aspect : 1); const f = la.find(e => e.force > .05); S.foyer.set(f ? f.x : S.foyer.x, f ? f.y : S.foyer.y, 26, f ? f.force * 1.1 : 0) }
   S.dessiner(t, 1 + .25 * M.ecart); essaye?.surDessin(la, reel);
