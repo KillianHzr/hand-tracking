@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>H.A.N.D.S. : un moteur de lumière à mains nues</title>
+<meta name="description" content="Un prototype de Killian Herzer : devant ta webcam, tu ouvres, tu tournes et tu remontes à mains nues un moteur d'avion fait de lumière.">
+<meta name="author" content="Killian Herzer">
+<link rel="canonical" href="https://handtracking.killianherzer.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://handtracking.killianherzer.com/">
+<meta property="og:site_name" content="H.A.N.D.S.">
+<meta property="og:title" content="H.A.N.D.S. : un moteur de lumière à mains nues">
+<meta property="og:description" content="Devant ta webcam, tu ouvres, tu tournes et tu remontes à mains nues un moteur d'avion fait de lumière. L'image ne quitte pas ton ordinateur.">
+<meta property="og:image" content="https://handtracking.killianherzer.com/apercu.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un moteur d'avion en étoile, dessiné en traits de lumière bleue, ouvert pièce par pièce devant une main.">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="polices/texte.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="accueil">
+<video id="video" muted playsinline aria-hidden="true" tabindex="-1"></video>
+<canvas id="scene" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <a class="marque" href="https://killianherzer.com" target="_blank" rel="noopener">H.A.N.D.S.</a>
+    <nav><a href="https://github.com/KillianHzr/hand-tracking" target="_blank" rel="noopener" data-t="code"></a><button id="langue" type="button"></button></nav>
+  </header>
+  <section class="voix">
+    <p class="pas" id="pas" hidden><i></i><i></i><i></i><i></i><i></i><span id="sur"></span></p>
+    <h1 id="titre"></h1>
+    <p id="chapo"></p>
+    <p id="conseil" hidden></p>
+    <div class="actions">
+      <button id="camera" class="plein" type="button"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="14" cy="11.5" r="8.5"/><circle cx="14" cy="11.5" r="3.2" fill="currentColor" stroke="none"/><path d="M8 25h12M14 20v5" stroke-linecap="round"/></svg><span id="camera-t"></span></button>
+      <span id="vie"></span>
+      <button id="b1" class="simple" type="button" hidden></button><button id="b2" class="simple" type="button" hidden></button>
+    </div>
+  </section>
+  <ul class="gestes" id="gestes" hidden>
+    <li data-g="ouverte"></li><li data-g="poing"></li><li data-g="pointe"></li><li data-g="pince"></li><li data-g="cornes"></li>
+  </ul>
+  <section class="fen" id="f-main" aria-labelledby="t1">
+    <h2 id="t1" data-t="taMain"></h2>
+    <p class="grand" id="v-geste"></p>
+    <dl>
+      <div><dt data-t="ouverture"></dt><dd id="v-ouv"></dd></div>
+      <div><dt data-t="poignet"></dt><dd id="v-poi"></dd></div>
+      <div id="l-dist"><dt data-t="distance"></dt><dd id="v-dist"></dd></div>
+      <div id="l-ips"><dt data-t="ips"></dt><dd id="v-ips"></dd></div>
+    </dl>
+  </section>
+  <section class="fen" id="f-moteur" aria-labelledby="t2">
+    <h2 id="t2" data-t="moteur"></h2>
+    <dl>
+      <div><dt data-t="pieces"></dt><dd id="v-pie"></dd></div>
+      <div><dt data-t="ecart"></dt><dd id="v-eca"></dd></div>
+      <div><dt data-t="vitesse"></dt><dd id="v-vit"></dd></div>
+    </dl>
+    <button id="demarrer" class="act" type="button"></button>
+    <button id="traverser" class="act" type="button"></button>
+  </section>
+  <div id="noms" aria-hidden="true"></div>
+  <p id="dit" class="sr" aria-live="polite"></p>
+</main>
+<!-- une page gardée en mémoire peut demander un programme remplacé depuis : on la recharge, une seule fois -->
+<script type="module" src="app.js" onerror="if(!sessionStorage.neuf){sessionStorage.neuf=1;fetch(location.href,{cache:'reload'}).then(()=>location.reload())}"></script>
+<script defer src="https://stats.killianherzer.com/script.js" data-website-id="1b0c02bb-1db5-43a3-b226-11608d98295a"></script>
+</body>
+</html>

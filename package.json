@@ -1,0 +1,20 @@
+{
+  "name": "hands",
+  "description": "A holographic aircraft engine you take apart with your bare hands, in the browser.",
+  "homepage": "https://handtracking.killianherzer.com/",
+  "repository": "github:KillianHzr/hand-tracking",
+  "author": "Killian Herzer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node outils/construire.mjs",
+    "test": "node outils/essai-gestes.mjs",
+    "test:main": "node outils/construire.mjs dist --test && node outils/serveur-test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@mediapipe/hands": "^0.4.1675469240",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
